@@ -19,10 +19,11 @@ device; update this file when behavior changes rather than appending duplicates.
 | Public URL        | `https://via-posing-acquire-roughly.trycloudflare.com/` → HTTP `200`                                                                             |
 | Public assets     | `index.html`, `core.js`, `styles.css`, `app.js`, `views-dashboard.js`, `views-admin.js`, `views-ledger.js` byte-identical to local (`cmp` match) |
 | Live database     | `data/state.json`                                                                                                                                |
-| SHA-256           | `06aee9cf0eb7b46e5d6ab9594c4832426e6752ef22004ace4918b5095171a023`                                                                               |
-| Size / content    | 6,668 bytes; users `admin`, `PedroPOS`; 3 entities; 4 transactions; 2 snapshots; 16 activity rows; 0 history                                     |
-| Rolling copy      | `data/state.prev.json` matches canonical state                                                                                                   |
-| Canonical backups | `~/backups/financepro/state-20270101-210807.json`, `state-pre-v26-20270101-211405.json`                                                          |
+| Canonical baseline SHA-256 | `06aee9cf0eb7b46e5d6ab9594c4832426e6752ef22004ace4918b5095171a023` (6,668 bytes; restored during v2.7) |
+| Live SHA-256 (at docs update) | `2b123adb01b31e7f17e59d502dd5edb09ca92e6f152f9345e0d98a669e3f102b` (6,818 bytes) |
+| Live content | users `admin`, `PedroPOS`; 3 entities; 4 transactions; 2 snapshots; 17 activity rows; 0 history. The only delta from the canonical baseline is one `admin` password sign-in recorded at `2027-01-01T21:46:24Z` (plus `admin.last_login` and `next_id`); no workspace/ledger data changed. |
+| Rolling copy | `data/state.prev.json` holds the canonical baseline (6,668 bytes, `06aee9cf…`) |
+| Canonical backups | `~/backups/financepro/state-20270101-210807.json`, `state-pre-v26-20270101-211405.json` |
 
 Note: the seed accounts (`admin`/`amina`/`staff`) and 8-entity demo workspace are
 created only in a fresh test copy. The live database contains `admin` + `PedroPOS`
