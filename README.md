@@ -100,22 +100,29 @@ history) belongs to the normal users (`amina` and `staff`).
 - **Offline awareness:** status pill + offline bar with Retry, cached dashboard,
   snapshots, history and ledger pages in `localStorage`, pending history sync queue
   replayed on reconnect.
-- **Motion & visual layer (Volt Ledger v2 + v2.4 alive layer):** explicit radial
-  star field and drifting glow blobs and a sweeping light beam on a warm-obsidian
-  canvas, acid-lime primary controls, breathing hero glow and sheen, animated
-  distribution bar with matching three-account legend (lime POS, sky Bashi,
-  orange People), KPI tiles with pulsing accent glows, staggered card/legend/tab
-  entrances with periodic card sheen sweeps, floating ledger glows and row accents,
-  pulsing FAB ring and tabbar glow, count-up numbers, button ripples, hover lifts,
-  animated modal/context-menu/toast transitions, floating glass tabbar, and a
-  `prefers-reduced-motion` fallback. The **v2.4 always-on layer** adds an orbiting
-  aurora backdrop, reverse sweeping light beam, twinkling + rising second star
-  layer, rotating hero/ledger conic aura and moving bottom edge light, noise
-  shimmer, flowing distribution segments, KPI accent-bar pulses, card corner aura
-  - gentle float + avatar bob + chevron nudge, section-mark pulse, ledger panel
-    top beam with latest-transaction accent pulse, header scan line, brand-orb bob,
-    FAB bob, tab-icon bob, auth logo ring + top-bar flow, and light-theme/reduced-
-    motion tuning. The warm-paper light theme is fully supported.
+- **Motion & visual layer (Volt Ledger v2 + v2.4 alive layer + v2.5 smooth pass):**
+  explicit radial star field and drifting glow blobs and a sweeping light beam on a
+  warm-obsidian canvas, acid-lime primary controls, breathing hero glow and sheen,
+  animated distribution bar with matching three-account legend (lime POS, sky
+  Bashi, orange People), KPI tiles with pulsing accent glows, staggered
+  card/legend/tab entrances with periodic card sheen sweeps, floating ledger glows
+  and row accents, pulsing FAB halo and tabbar glow, count-up numbers, button
+  ripples, hover lifts, animated modal/context-menu/toast transitions, floating
+  glass tabbar, and a `prefers-reduced-motion` fallback. The **v2.4 always-on
+  layer** adds an orbiting aurora backdrop, reverse sweeping light beam, twinkling
+  - rising second star layer, rotating hero/ledger aura and moving bottom edge
+    light, noise shimmer, flowing distribution segments, KPI accent-bar pulses, card
+    corner aura + gentle float + avatar bob + chevron nudge, section-mark pulse,
+    ledger panel top beam with latest-transaction accent pulse, header scan line,
+    brand-orb bob, FAB bob, tab-icon bob, auth logo ring + top-bar flow, and
+    light-theme/reduced-motion tuning. The **v2.5 smooth-motion pass** rewrites every
+    looping pulse from `filter`/`box-shadow`/`text-shadow`/`background-position` to
+    compositor-only opacity/transform, removes redundant blurs and blend modes from
+    huge ambient/hero layers, and applies a phone/tablet profile (≤1024 px or coarse
+    pointer) that disables per-frame `backdrop-filter` re-blurring, uses opaque glass
+    fallbacks, hides the full-screen beam/particle layers, and keeps one lighter
+    aurora layer plus the hero, card, FAB and auth motion. The warm-paper light theme
+    is fully supported.
 
 ## API surface
 
@@ -161,8 +168,18 @@ Admin: `/api/admin/overview/`, `users/`, `user/{id}/data/`, `user/{id}/snapshots
 - v2.4 motion probe confirmed live computed-style motion on the dashboard and
   ledger (hero glows, noise, card float, avatar/chevron bob, brand orb, tab icon,
   section mark, add icon, ambient beam, particles, ledger glow/noise/FAB) with
-  zero console/page errors; final CSS is 219,868 bytes and served through the
-  public tunnel with `cache-control: no-store`.
+  zero console/page errors.
+- v2.5 performance fix (mobile Chrome Android stutter): audited the stylesheet and
+  replaced every looping paint-heavy animation with opacity/transform, removed
+  blur/blend from large ambient and hero layers, and disabled `backdrop-filter`,
+  beams, particles, noise, aura-spin and KPI glow animation under the ≤1024 px /
+  coarse-pointer profile. Live Obscura probe at 390×844 and 1280×900 confirmed the
+  lite profile activates on mobile (opaque header/tabbar/cards, no beam/particle
+  layers), motion still runs on hero glow/sheen, card float, tab icon, brand orb,
+  section mark, active dot and ledger glow, no horizontal overflow, and zero
+  console/page errors. API **136/0**, UI **72/0**, ledger round-trip **17/0**,
+  mobile **28/0**, public **7/0** after the pass; CSS is served through the public
+  tunnel with `cache-control: no-store`.
 - Mobile regression (`mobile-check.cjs`, 390×844) passed **28/28**: no horizontal
   overflow on login, admin tabs, dashboard tabs, history archive and ledger; tabbar
   and FAB visible; header/tabbar hidden on ledger; admin logout returns to login.

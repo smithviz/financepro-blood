@@ -10413,3 +10413,324 @@ body {
     translate: none !important;
   }
 }
+
+/* ── v2.5 smooth-motion / performance pass ──────────────────────────────── */
+/* Mobile Chrome stutter fix. Keep the same motion vocabulary but move every
+   looping animation off paint-heavy properties and onto the compositor
+   (opacity / transform), drop redundant blurs and blend modes on huge layers,
+   and apply a phone/tablet profile with no backdrop-filter and fewer
+   full-screen animated layers. */
+
+/* 1. Later definitions of the same keyframes win: opacity-only pulses
+      replace filter/box-shadow/text-shadow/background-position loops. */
+@keyframes voltChipPulse {
+  0%,
+  100% {
+    opacity: 0.82;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes voltAvatarPulse {
+  0%,
+  100% {
+    opacity: 0.86;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes voltAccentBreathe {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes voltKpiBar {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes voltMarkPulse {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes voltSegShimmer {
+  0%,
+  100% {
+    opacity: 0.86;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes voltAmountGlow {
+  0%,
+  100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes voltBrandEm {
+  0%,
+  100% {
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes fpPulseDot {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes voltNoiseShift {
+  0%,
+  100% {
+    opacity: 0.16;
+  }
+  50% {
+    opacity: 0.26;
+  }
+}
+@keyframes voltFabHalo {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+}
+@keyframes fpHeroIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes authCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes fpBusyPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.78;
+  }
+}
+
+/* 2. Drop paint-heavy tracks from large surfaces; replace box-shadow pulses
+      with tiny compositor-friendly opacity/scale motion. */
+.fp-hero,
+[data-theme="light"] .fp-hero {
+  animation: fpHeroIn 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fp-lhero {
+  animation: fpHeroIn 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fp-card-accent {
+  animation: voltAccentBreathe 4s ease-in-out infinite;
+}
+.ambient-particles {
+  animation: voltParticleTwinkle 6.5s ease-in-out infinite;
+}
+.fp-brand-orb {
+  animation: voltBrandBob 5.8s ease-in-out infinite;
+}
+.fp-tab-item.active {
+  animation: none;
+}
+.fp-fab {
+  animation:
+    voltFabBob 4.8s ease-in-out infinite,
+    fpFabIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.fp-fab:hover,
+.fp-fab:active {
+  animation-play-state: paused, paused;
+}
+.fp-fab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid rgba(214, 255, 92, 0.55);
+  pointer-events: none;
+  animation: voltFabHalo 3.2s 0.8s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+/* 3. The gradients already fade softly, so the big GPU blurs/blends are
+      redundant; slim the ambient/hero layers to cut texture memory. */
+.ambient::before {
+  width: 68vmax;
+  height: 68vmax;
+  left: -18vmax;
+  top: -24vmax;
+  filter: none;
+}
+.blob {
+  filter: none;
+  mix-blend-mode: normal;
+  will-change: auto;
+}
+.fp-hero-glow,
+.fp-lhero-glow {
+  filter: none;
+}
+.fp-hero::before,
+.fp-lhero::before {
+  inset: -25%;
+  filter: none;
+}
+
+/* 4. Phone/tablet profile: backdrop-filter must re-blur the animated backdrop
+      every frame on mobile GPUs, so switch to opaque glass and keep only one
+      medium ambient layer plus the hero/card motion. */
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  .panel,
+  .sidebar,
+  .topbar,
+  .feature-pill,
+  .auth-card,
+  .kpi-card,
+  .modal-backdrop,
+  .toast,
+  .ctx-menu,
+  .cmd-backdrop,
+  .setup-card,
+  .mobile-dock,
+  .auth-screen .auth-card,
+  .fp-header,
+  .fp-tabbar,
+  .fp-hero-active,
+  .fp-kpi,
+  .fp-card,
+  .fp-archive-row,
+  .fp-lchip,
+  .fp-lpanel,
+  .fp-view .panel,
+  .fp-view .stat-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  :root {
+    --fp-glass: linear-gradient(155deg, #1b1f29, #13161e);
+  }
+  html[data-theme="light"] {
+    --fp-glass: linear-gradient(162deg, #fffefb, #f8f4ea);
+  }
+  .panel,
+  .sidebar,
+  .topbar,
+  .feature-pill,
+  .auth-card,
+  .kpi-card,
+  .setup-card,
+  .mobile-dock {
+    background: #14161f;
+  }
+  [data-theme="light"] .panel,
+  [data-theme="light"] .sidebar,
+  [data-theme="light"] .topbar,
+  [data-theme="light"] .feature-pill,
+  [data-theme="light"] .auth-card,
+  [data-theme="light"] .kpi-card,
+  [data-theme="light"] .setup-card,
+  [data-theme="light"] .mobile-dock {
+    background: #fbf8ef;
+  }
+  .fp-header {
+    background: rgba(10, 11, 15, 0.96);
+  }
+  [data-theme="light"] .fp-header {
+    background: rgba(248, 245, 236, 0.97);
+  }
+  .fp-tabbar {
+    background: rgba(17, 19, 26, 0.97);
+  }
+  [data-theme="light"] .fp-tabbar {
+    background: rgba(255, 253, 248, 0.98);
+  }
+
+  .ambient::before {
+    width: min(130vmin, 640px);
+    height: min(130vmin, 640px);
+    left: -18%;
+    top: -16%;
+    opacity: 0.78;
+  }
+  .ambient::after,
+  .ambient-beam,
+  .ambient-particles::after {
+    display: none;
+  }
+  .ambient-particles {
+    animation: none;
+  }
+  .blob {
+    animation: none;
+  }
+  .fp-hero::before,
+  .fp-lhero::before {
+    animation: none;
+    will-change: auto;
+    opacity: 0.62;
+  }
+  .fp-hero-noise,
+  .fp-lhero-noise {
+    animation: none;
+  }
+  .fp-hero-glow-b {
+    animation: none;
+  }
+  .fp-card::before {
+    animation: none;
+    will-change: auto;
+  }
+  .fp-kpi::after {
+    animation: none;
+    will-change: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-fab::after {
+    animation: none !important;
+  }
+}
