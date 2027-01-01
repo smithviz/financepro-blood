@@ -151,7 +151,16 @@ history) belongs to the normal users (`amina` and `staff`).
     pointer) that disables per-frame `backdrop-filter` re-blurring, uses opaque glass
     fallbacks, hides the full-screen beam/particle layers, and keeps one lighter
     aurora layer plus the hero, card, FAB and auth motion. The warm-paper light theme
-    is fully supported.
+    is fully supported. The **v2.7 reveal/layout pass** fixes snapshot and history
+    modal stat clipping with a responsive `.snap-kpi-grid` (three stat columns on
+    desktop, stacked label/value rows on phones), locks background scrolling while a
+    modal is open with fixed-body positioning and restores scroll/layout on close,
+    and adds a progressive-enhancement scroll-reveal layer (`data-reveal` on
+    dashboard KPIs/sections/cards/archive rows, admin panels/rows, and ledger rows):
+    only below-fold elements start hidden and reveal through IntersectionObserver
+    with compositor-only opacity plus independent translate/scale, focus brings
+    reveal elements into view, and reduced-motion or missing IntersectionObserver
+    leaves everything visible.
 
 ## API surface
 
@@ -216,6 +225,21 @@ Admin: `/api/admin/overview/`, `users/`, `user/{id}/data/`, `user/{id}/snapshots
   - **Newest-first ledger:** all browser suites above re-passed with API
     **136/0**, UI **72/0**, ledger **17/0**, mobile **28/0**, public **7/0**, and
     public tunnel assets byte-identical to local.
+- v2.7 snapshot modal + scroll reveal:
+  - **Snapshot/history modal layout:** `.snap-kpi-grid` stacks the three stat cards
+    into label/value rows on phones and columns on desktop; verified on 320, 360,
+    390, 412, 620 (single-column stacked) and 1280 (three columns) widths with all
+    stat values fitting inside their cards and no horizontal overflow. While open,
+    the modal locks html/body scroll and fixed-positions the body so the background
+    stays visually still, then restores scroll position and layout on close.
+  - **Scroll reveal:** `v27-verify.cjs` passed **22/0** (modal metrics/lock/restore
+    on admin + user pages, progressive reveal on dashboard, admin activity and
+    ledger, and reduced-motion leaving every element visible with reveal setup
+    skipped, zero console/page errors). Clean-seed regressions re-passed with API
+    **136/0**, UI **72/0**, ledger **17/0**, mobile **28/0**, admin-mobile **11/0**,
+    and focus-during-load **6/0**. Live `data/state.json` remained canonical
+    (SHA-256 `06aee9cf…`, `admin` + `PedroPOS`, 3 entities, 4 transactions,
+    2 snapshots, 16 activity rows) across the restart.
 - v2.4 motion probe confirmed live computed-style motion on the dashboard and
   ledger (hero glows, noise, card float, avatar/chevron bob, brand orb, tab icon,
   section mark, add icon, ambient beam, particles, ledger glow/noise/FAB) with

@@ -32,6 +32,7 @@ import {
   downloadJson,
   getServerUrl,
   cacheSnapshotState,
+  releaseScrollReveal,
 } from "./core.js";
 import { renderAuth, renderSetup } from "./views-auth.js";
 import {
@@ -450,6 +451,7 @@ function renderRoute({ scroll = true } = {}) {
     }
   }
   cleanupView = null;
+  if (shell && shell.main) releaseScrollReveal(shell.main);
 
   if (route.name === "auth" || route.name === "setup") {
     shell = null;

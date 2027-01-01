@@ -10973,3 +10973,107 @@ body {
     font-size: 19px;
   }
 }
+
+/* ── v2.7 snapshot modal responsiveness + scroll reveal ─────────────────── */
+.snap-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 4px;
+}
+.snap-kpi-grid .stat-card {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 14px;
+}
+.snap-kpi-grid .stat-card .stat-label {
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.snap-kpi-grid .stat-card .stat-value {
+  margin-top: 4px;
+  font-size: 20px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.modal-backdrop {
+  overscroll-behavior: contain;
+}
+.modal {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+html.modal-open,
+html.modal-open body {
+  overscroll-behavior: none;
+}
+@media (max-width: 620px) {
+  .modal-backdrop {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .snap-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    margin: 12px 0 2px;
+  }
+  .snap-kpi-grid .stat-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+  .snap-kpi-grid .stat-card .stat-label {
+    margin: 0;
+    flex: 0 0 auto;
+  }
+  .snap-kpi-grid .stat-card .stat-value {
+    margin: 0;
+    min-width: 0;
+    max-width: 68%;
+    font-size: 15px;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* scroll reveal: only elements JS has confirmed are below the fold get the
+   .fp-reveal class, so no content is ever hidden without JS. */
+.fp-reveal {
+  will-change: opacity, translate, scale;
+}
+html.fp-reveal-ready .fp-reveal:not(.fp-revealed) {
+  opacity: 0 !important;
+  translate: 0 16px !important;
+}
+html.fp-reveal-ready .fp-card.fp-reveal:not(.fp-revealed) {
+  translate: none !important;
+  scale: 0.97 !important;
+}
+.fp-reveal.fp-revealed {
+  opacity: 1;
+  translate: none;
+  scale: 1;
+  transition:
+    opacity 0.52s cubic-bezier(0.16, 1, 0.3, 1) var(--fp-reveal-delay, 0ms),
+    translate 0.52s cubic-bezier(0.16, 1, 0.3, 1) var(--fp-reveal-delay, 0ms),
+    scale 0.52s cubic-bezier(0.16, 1, 0.3, 1) var(--fp-reveal-delay, 0ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  html.fp-reveal-ready .fp-reveal:not(.fp-revealed),
+  html.fp-reveal-ready .fp-card.fp-reveal:not(.fp-revealed) {
+    opacity: 1 !important;
+    translate: none !important;
+    scale: 1 !important;
+  }
+  .fp-reveal,
+  .fp-reveal.fp-revealed {
+    transition: none !important;
+    will-change: auto;
+  }
+}

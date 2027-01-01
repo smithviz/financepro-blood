@@ -43,6 +43,7 @@ import {
   cacheSnapshotState,
   pinnedList,
   initials,
+  initScrollReveal,
 } from "./core.js";
 
 const TAB_META = {
@@ -437,10 +438,10 @@ export function openSnapshotModal(snap, { onRestore, onDelete } = {}) {
         <span class="chip ok">${icon("wallet", "sm")} Net worth ${fmtMoney(snap.current_total ?? m.current)}</span>
       </div>
       ${snap.note ? `<p class="muted" style="font-size:13px">“${esc(snap.note)}”</p>` : ""}
-      <div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0 4px">
-        <div class="stat-card" style="padding:14px"><div class="stat-label">Net worth</div><div class="stat-value" style="font-size:20px">${fmtMoney(snap.current_total ?? m.current)}</div></div>
-        <div class="stat-card" style="padding:14px"><div class="stat-label">Total in</div><div class="stat-value" style="font-size:20px">${fmtMoney(m.ms + m.bs)}</div></div>
-        <div class="stat-card" style="padding:14px"><div class="stat-label">Payables</div><div class="stat-value" style="font-size:20px">${fmtMoney(m.pp)}</div></div>
+      <div class="snap-kpi-grid">
+        <div class="stat-card"><div class="stat-label">Net worth</div><div class="stat-value">${fmtMoney(snap.current_total ?? m.current)}</div></div>
+        <div class="stat-card"><div class="stat-label">Total in</div><div class="stat-value">${fmtMoney(m.ms + m.bs)}</div></div>
+        <div class="stat-card"><div class="stat-label">Payables</div><div class="stat-value">${fmtMoney(m.pp)}</div></div>
       </div>
       ${rows}`,
     footer: `<button class="btn" data-close>Close</button>
@@ -477,10 +478,10 @@ export function openHistoryModal(entry, { onRestore } = {}) {
         <span class="chip accent">${icon("wallet", "sm")} Grand total ${fmtMoney(entry.grand_total ?? m.current)}</span>
         <span class="chip ${Number(entry.dailyProfit ?? entry.daily_profit) >= 0 ? "ok" : "danger"}">${icon("trending", "sm")} Daily profit ${fmtSigned(entry.dailyProfit ?? entry.daily_profit ?? 0)}</span>
       </div>
-      <div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0 4px">
-        <div class="stat-card" style="padding:14px"><div class="stat-label">Net worth</div><div class="stat-value" style="font-size:20px">${fmtMoney(m.current)}</div></div>
-        <div class="stat-card" style="padding:14px"><div class="stat-label">Items captured</div><div class="stat-value" style="font-size:20px">${totalItems}</div></div>
-        <div class="stat-card" style="padding:14px"><div class="stat-label">Ledger counts</div><div class="stat-value" style="font-size:20px">${MODULE_KEYS.map((k) => Number(ledger[k] ?? 0)).reduce((a, b) => a + b, 0)}</div></div>
+      <div class="snap-kpi-grid">
+        <div class="stat-card"><div class="stat-label">Net worth</div><div class="stat-value">${fmtMoney(m.current)}</div></div>
+        <div class="stat-card"><div class="stat-label">Items captured</div><div class="stat-value">${totalItems}</div></div>
+        <div class="stat-card"><div class="stat-label">Ledger counts</div><div class="stat-value">${MODULE_KEYS.map((k) => Number(ledger[k] ?? 0)).reduce((a, b) => a + b, 0)}</div></div>
       </div>
       ${MODULE_KEYS.map((key) => {
         const items = norm[key] || [];
@@ -813,7 +814,7 @@ export function renderDashboard(main, ctx = {}) {
     const dayPct = Number.isFinite(m.dayPct) ? m.dayPct : 0;
     const dayUp = dayPct >= 0;
     return `<div id="kpi-wrap" class="fp-kpis">
-      <div class="fp-kpi fp-kpi-start" data-kpi-override="starting" role="button" tabindex="0" title="Double-click to edit Starting Balance">
+      <div class="fp-kpi fp-kpi-start" data-reveal data-kpi-override="starting" role="button" tabindex="0" title="Double-click to edit Starting Balance">
         <div class="fp-kpi-main">
           <div class="fp-kpi-label">STARTING</div>
           <div class="fp-kpi-value" data-count-key="start" data-count="${m.start}" data-count-mode="money">${fmtMoney(m.start)}</div>
@@ -824,7 +825,7 @@ export function renderDashboard(main, ctx = {}) {
         </div>
         <div class="fp-kpi-ico violet">${icon(startLocked ? "lock" : "unlock", "sm")}</div>
       </div>
-      <div class="fp-kpi fp-kpi-prev" data-kpi-override="previous" role="button" tabindex="0" title="Double-click to edit Previous Total">
+      <div class="fp-kpi fp-kpi-prev" data-reveal data-kpi-override="previous" role="button" tabindex="0" title="Double-click to edit Previous Total">
         <div class="fp-kpi-main">
           <div class="fp-kpi-label">PREVIOUS TOTAL</div>
           <div class="fp-kpi-value" data-count-key="prev" data-count="${m.prev}" data-count-mode="money">${fmtMoney(m.prev)}</div>
@@ -835,7 +836,7 @@ export function renderDashboard(main, ctx = {}) {
         </div>
         <div class="fp-kpi-ico cyan">${icon("clock", "sm")}</div>
       </div>
-      <div class="fp-kpi fp-kpi-month" data-kpi="monthly">
+      <div class="fp-kpi fp-kpi-month" data-reveal data-kpi="monthly">
         <div class="fp-kpi-main">
           <div class="fp-kpi-label">MONTHLY PROFIT</div>
           <div class="fp-kpi-value" data-count-key="monthly" data-count="${m.daily}" data-count-mode="money">${fmtMoney(m.daily)}</div>
@@ -845,7 +846,7 @@ export function renderDashboard(main, ctx = {}) {
         </div>
         <div class="fp-kpi-ico pink">${icon("trending", "sm")}</div>
       </div>
-      <div class="fp-kpi fp-kpi-day" data-kpi="daily">
+      <div class="fp-kpi fp-kpi-day" data-reveal data-kpi="daily">
         <div class="fp-kpi-main">
           <div class="fp-kpi-label">DAILY PROFITS</div>
           <div class="fp-kpi-value" data-count-key="daily" data-count="${m.daily}" data-count-mode="money">${fmtMoney(m.daily)}</div>
@@ -868,7 +869,7 @@ export function renderDashboard(main, ctx = {}) {
   function itemCard(module, it, index, totalAbs) {
     const pinned = isPinned(module, it.id) || it.pinned;
     const amount = Number(it.amount) || 0;
-    return `<article class="fp-card ${pinned ? "pinned" : ""}" data-item="${esc(it.id)}" data-module="${module}" style="--i:${index}" tabindex="0" role="button" aria-label="${esc(it.name)} ledger" title="${esc(it.note || it.name)}">
+    return `<article class="fp-card ${pinned ? "pinned" : ""}" data-reveal data-item="${esc(it.id)}" data-module="${module}" style="--i:${index}" tabindex="0" role="button" aria-label="${esc(it.name)} ledger" title="${esc(it.note || it.name)}">
       <span class="fp-card-accent"></span>
       <div class="fp-card-top">
         <div class="fp-card-avatar">${esc(initials(it.name) || "?")}</div>
@@ -899,7 +900,7 @@ export function renderDashboard(main, ctx = {}) {
       0,
     );
     return `<section class="fp-section" aria-label="${esc(SECTION_LABEL[module] || meta.label)}">
-      <div class="fp-section-head">
+      <div class="fp-section-head" data-reveal>
         <div class="fp-section-title">
           <span class="fp-section-mark ${module}"></span>
           <span>${esc(SECTION_LABEL[module] || meta.label)}</span>
@@ -909,7 +910,7 @@ export function renderDashboard(main, ctx = {}) {
       </div>
       <div class="fp-cards">
         ${list.map((it, i) => itemCard(module, it, i, totalAbs)).join("")}
-        <button class="fp-add" data-add-item="${module}" style="--i:${list.length}" aria-label="Add new record">
+        <button class="fp-add" data-add-item="${module}" data-reveal style="--i:${list.length}" aria-label="Add new record">
           <span class="fp-add-ico">${icon("plus", "sm")}</span>
           <span>ADD NEW RECORD</span>
         </button>
@@ -932,7 +933,7 @@ export function renderDashboard(main, ctx = {}) {
     const total = Number(model.grand_total ?? model.current_total ?? m.current);
     const isSnap = model.kind === "snap";
     const deltaCls = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
-    return `<article class="fp-archive-row ${deltaCls}" ${isSnap ? `data-snap="${model.id}"` : `data-hist="${model.id}"`} style="--i:${index}" tabindex="0" role="button" aria-label="${isSnap ? "Snapshot" : "History entry"} ${esc(model.note || "")}">
+    return `<article class="fp-archive-row ${deltaCls}" data-reveal ${isSnap ? `data-snap="${model.id}"` : `data-hist="${model.id}"`} style="--i:${index}" tabindex="0" role="button" aria-label="${isSnap ? "Snapshot" : "History entry"} ${esc(model.note || "")}">
       <div class="fp-archive-ico ${isSnap ? "" : "hist"}">${icon(isSnap ? "history" : "clock", "sm")}</div>
       <div class="fp-archive-main">
         <div class="fp-archive-date">${esc(fmtDate(date, true))}</div>
@@ -960,7 +961,7 @@ export function renderDashboard(main, ctx = {}) {
       );
     const pending = S.pending || [];
     const pendingHtml = pending.length
-      ? `<div class="fp-pending-panel">
+      ? `<div class="fp-pending-panel" data-reveal>
           <div class="row between wrap gap-sm">
             <strong>${icon("alert", "sm")} ${pending.length} offline histor${pending.length === 1 ? "y" : "ies"} waiting to sync</strong>
             <button class="btn btn-sm btn-primary" data-sync-now>${icon("refresh", "sm")} Sync Now</button>
@@ -977,7 +978,7 @@ export function renderDashboard(main, ctx = {}) {
         </div>`
       : "";
     return `<section class="fp-section fp-archive" aria-label="Archive">
-      <div class="fp-section-head">
+      <div class="fp-section-head" data-reveal>
         <div class="fp-section-title">
           <span class="fp-section-mark history"></span>
           <span>ARCHIVE</span>
@@ -992,7 +993,7 @@ export function renderDashboard(main, ctx = {}) {
       ${
         all.length
           ? `<div class="fp-archive-list">${all.map((x, i) => archiveRow(x, i)).join("")}</div>`
-          : `<div class="fp-empty-card">
+          : `<div class="fp-empty-card" data-reveal>
               <div class="fp-empty-ico">${icon("archive", "xl")}</div>
               <strong>No archive records yet</strong>
               <span>Tap Save to capture a snapshot of your current totals.</span>
@@ -1011,6 +1012,7 @@ export function renderDashboard(main, ctx = {}) {
     void page.offsetWidth;
     page.classList.add("page-enter");
     bind();
+    initScrollReveal(page);
     runCountUps(page);
     maybeLoadConfig();
     bus.emit("dashboard-painted", { tab });

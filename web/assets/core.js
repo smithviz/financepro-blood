@@ -905,8 +905,222 @@ export const toast = {
   },
 };
 
+// ── scroll-reveal system ─────────────────────────────────────────────────
+// Markup opts in with `data-reveal`. Elements that start below the fold are
+// hidden and revealed (compositor-only opacity + translate/scale) as they
+// scroll into view. Above-the-fold elements are left untouched so existing
+// entry motion and tests see them immediately. If JS/IntersectionObserver is
+// unavailable, or the user prefers reduced motion, nothing is ever hidden
+// (progressive enhancement).
+const revealActive = new Set();
+let revealIO = null;
+let revealReady = false;
+let revealMotionListenerBound = false;
+
+function reducedMotionPreferred() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function finishReveal(el) {
+  if (!el) return;
+  el.classList.remove("fp-reveal", "fp-revealed");
+  if (el.style) el.style.removeProperty("--fp-reveal-delay");
+}
+
+function revealElement(el, delay = 0) {
+  if (!el || !el.classList || !el.classList.contains("fp-reveal")) return;
+  const capped = Math.max(0, Math.min(Number(delay) || 0, 260));
+  if (capped) el.style.setProperty("--fp-reveal-delay", `${capped}ms`);
+  el.classList.add("fp-revealed");
+  el.dataset.fpReveal = "done";
+  if (revealIO) {
+    try {
+      revealIO.unobserve(el);
+    } catch {}
+  }
+  revealActive.delete(el);
+  // Clean the reveal classes after the transition so the element's original
+  // hover/animation transitions are restored untouched.
+  setTimeout(() => finishReveal(el), capped + 600);
+}
+
+function ensureRevealInfra() {
+  if (revealIO) return;
+  revealIO = new IntersectionObserver(
+    (entries) => {
+      let n = 0;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const el = entry.target;
+        if (!el || !el.isConnected) continue;
+        revealElement(el, Math.min(n, 5) * 45);
+        n++;
+      }
+    },
+    { rootMargin: "0px 0px -5% 0px", threshold: 0.06 },
+  );
+  document.addEventListener(
+    "focusin",
+    (e) => {
+      if (!revealActive.size) return;
+      const target = e.target;
+      const el =
+        target && typeof target.closest === "function"
+          ? target.closest(".fp-reveal:not(.fp-revealed)")
+          : null;
+      if (el && revealActive.has(el)) revealElement(el, 0);
+    },
+    true,
+  );
+  if (!revealMotionListenerBound && typeof window.matchMedia === "function") {
+    revealMotionListenerBound = true;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = () => {
+      if (!mq.matches) return;
+      for (const el of [...revealActive]) revealElement(el, 0);
+      document.documentElement.classList.remove("fp-reveal-ready");
+      revealReady = false;
+    };
+    if (typeof mq.addEventListener === "function")
+      mq.addEventListener("change", onChange);
+    else if (typeof mq.addListener === "function") mq.addListener(onChange);
+  }
+}
+
+export function initScrollReveal(root = document, selector = "[data-reveal]") {
+  if (
+    !root ||
+    typeof window === "undefined" ||
+    typeof window.IntersectionObserver !== "function" ||
+    reducedMotionPreferred()
+  )
+    return 0;
+  const nodes = $$(selector, root);
+  if (!nodes.length) return 0;
+  try {
+    ensureRevealInfra();
+    if (!revealReady) {
+      document.documentElement.classList.add("fp-reveal-ready");
+      revealReady = true;
+    }
+    // Drop stale nodes from replaced views before observing the new ones.
+    for (const old of [...revealActive]) {
+      if (!old.isConnected) {
+        try {
+          revealIO.unobserve(old);
+        } catch {}
+        revealActive.delete(old);
+      }
+    }
+    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    let pending = 0;
+    for (const el of nodes) {
+      if (!el || el.dataset.fpReveal) continue;
+      if (el.closest(".modal")) continue;
+      el.dataset.fpReveal = "pending";
+      const r = el.getBoundingClientRect();
+      // Only start below-fold elements hidden. Anything already in view,
+      // above the viewport (e.g. after a repaint scrolled down), or laid out
+      // at zero size stays visible immediately — fail open.
+      const belowFold =
+        r.width > 0 && r.height > 0 && r.top >= vh * 0.94;
+      if (!belowFold) {
+        el.dataset.fpReveal = "done";
+        continue;
+      }
+      el.classList.add("fp-reveal");
+      revealIO.observe(el);
+      revealActive.add(el);
+      pending++;
+    }
+    return pending;
+  } catch (err) {
+    // Fail open: never leave content hidden if setup fails.
+    for (const el of nodes) {
+      if (el && el.classList) el.classList.remove("fp-reveal", "fp-revealed");
+      if (el && el.dataset) el.dataset.fpReveal = "done";
+    }
+    document.documentElement.classList.remove("fp-reveal-ready");
+    revealReady = false;
+    return 0;
+  }
+}
+
+export function releaseScrollReveal(root = null) {
+  if (!revealIO) return;
+  for (const el of [...revealActive]) {
+    const stale = !root || !el.isConnected || root === el || root.contains(el);
+    if (!stale) continue;
+    try {
+      revealIO.unobserve(el);
+    } catch {}
+    revealActive.delete(el);
+    finishReveal(el);
+  }
+}
+
 // ── modal system ─────────────────────────────────────────────────────────
 const modalStack = [];
+let scrollLock = null;
+
+function lockDocumentScroll() {
+  if (scrollLock || typeof document === "undefined") return;
+  const body = document.body;
+  const html = document.documentElement;
+  const y = window.scrollY || window.pageYOffset || 0;
+  const scrollbar = Math.max(0, window.innerWidth - html.clientWidth);
+  const padRight = parseFloat(getComputedStyle(body).paddingRight) || 0;
+  scrollLock = {
+    y,
+    htmlOverflow: html.style.overflow,
+    bodyOverflow: body.style.overflow,
+    bodyPosition: body.style.position,
+    bodyTop: body.style.top,
+    bodyLeft: body.style.left,
+    bodyRight: body.style.right,
+    bodyWidth: body.style.width,
+    bodyPadRight: body.style.paddingRight,
+  };
+  html.classList.add("modal-open");
+  body.classList.add("modal-open");
+  html.style.overflow = "hidden";
+  body.style.overflow = "hidden";
+  body.style.position = "fixed";
+  body.style.top = y ? `-${y}px` : "0px";
+  body.style.left = "0";
+  body.style.right = "0";
+  body.style.width = "100%";
+  if (scrollbar > 0) body.style.paddingRight = `${padRight + scrollbar}px`;
+}
+
+function unlockDocumentScroll() {
+  if (!scrollLock) return;
+  const s = scrollLock;
+  scrollLock = null;
+  const body = document.body;
+  const html = document.documentElement;
+  html.classList.remove("modal-open");
+  body.classList.remove("modal-open");
+  html.style.overflow = s.htmlOverflow;
+  body.style.overflow = s.bodyOverflow;
+  body.style.position = s.bodyPosition;
+  body.style.top = s.bodyTop;
+  body.style.left = s.bodyLeft;
+  body.style.right = s.bodyRight;
+  body.style.width = s.bodyWidth;
+  body.style.paddingRight = s.bodyPadRight;
+  const prevBehavior = html.style.scrollBehavior;
+  html.style.scrollBehavior = "auto";
+  try {
+    window.scrollTo(0, s.y);
+  } catch {}
+  html.style.scrollBehavior = prevBehavior;
+}
+
 export function openModal({
   title = "",
   body = "",
@@ -968,6 +1182,7 @@ export function openModal({
       backdrop.remove();
       const i = modalStack.indexOf(ctrl);
       if (i >= 0) modalStack.splice(i, 1);
+      if (!modalStack.length) unlockDocumentScroll();
       document.removeEventListener("keydown", onKey, true);
       if (onClose) onClose(result);
       if (prevFocus && typeof prevFocus.focus === "function")
@@ -992,7 +1207,17 @@ export function openModal({
   backdrop.addEventListener("click", (e) => {
     if (e.target.closest("[data-close]")) ctrl.close();
   });
+  backdrop.addEventListener(
+    "touchmove",
+    (e) => {
+      const t = e.target;
+      if (t && typeof t.closest === "function" && t.closest(".modal")) return;
+      e.preventDefault();
+    },
+    { passive: false },
+  );
   document.addEventListener("keydown", onKey, true);
+  if (!modalStack.length) lockDocumentScroll();
   root.appendChild(backdrop);
   modalStack.push(ctrl);
   requestAnimationFrame(() => {

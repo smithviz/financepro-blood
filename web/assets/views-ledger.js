@@ -23,6 +23,7 @@ import {
   bus,
   openContextMenu,
   fetchAudit,
+  initScrollReveal,
 } from "./core.js";
 import {
   openItemEditor as openItemEditorShared,
@@ -547,7 +548,7 @@ export function renderLedger(main, ctx = {}) {
                     (
                       t,
                       i,
-                    ) => `<div class="tx-row" data-tx="${t.id}" style="--i:${i}">
+                    ) => `<div class="tx-row" data-reveal data-tx="${t.id}" style="--i:${i}">
                   <div class="tx-date">${esc(t.tx_date || "—")}</div>
                   <div class="tx-desc">${esc(t.description || "—")}${t._local ? ` <span class="chip warn tiny">local</span>` : ""}</div>
                   <div class="tx-amount ${t.amount < 0 ? "neg" : "pos"}">${fmtSigned(t.amount)}</div>
@@ -640,6 +641,7 @@ export function renderLedger(main, ctx = {}) {
         </div>
       </div>`;
     bind();
+    initScrollReveal(page);
     if (focusId) {
       const again = page.querySelector(`#${focusId}`);
       if (again) {
@@ -730,6 +732,7 @@ export function renderLedger(main, ctx = {}) {
         if (!holder) return;
         holder.innerHTML = txResultsHtml();
         bindTxRows(holder);
+        initScrollReveal(holder);
       });
     }
   }

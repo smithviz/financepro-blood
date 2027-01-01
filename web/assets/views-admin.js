@@ -22,6 +22,7 @@ import {
   downloadJson,
   pickFile,
   bus,
+  initScrollReveal,
 } from "./core.js";
 import { openSnapshotModal, computeMetrics } from "./views-dashboard.js";
 
@@ -248,7 +249,7 @@ export function renderAdmin(main, ctx = {}) {
           .map(
             (
               s,
-            ) => `<div class="stat-card" data-jump="${s.tab}" role="button" tabindex="0" style="cursor:pointer">
+            ) => `<div class="stat-card" data-reveal data-jump="${s.tab}" role="button" tabindex="0" style="cursor:pointer">
           <div class="stat-ico">${icon(s.icon)}</div>
           <div class="stat-label">${esc(s.label)}</div>
           <div class="stat-value">${Number(s.value) || 0}</div>
@@ -259,7 +260,7 @@ export function renderAdmin(main, ctx = {}) {
       </div>
       <div class="dash-layout" style="margin-top:18px">
         <div class="dash-main">
-          <section class="panel panel-pad">
+          <section class="panel panel-pad" data-reveal>
             <div class="panel-head"><div><div class="panel-title">${icon("wallet", "sm")} Total liquidity across users</div><div class="panel-sub">Net worth summed over every workspace</div></div><span class="chip ok">${fmtMoney(o.total_liquidity)}</span></div>
             <div class="stack" style="gap:10px">
               ${
@@ -281,7 +282,7 @@ export function renderAdmin(main, ctx = {}) {
               }
             </div>
           </section>
-          <section class="panel panel-pad">
+          <section class="panel panel-pad" data-reveal>
             <div class="panel-head"><div><div class="panel-title">${icon("sparkles", "sm")} Admin shortcuts</div><div class="panel-sub">Jump straight to frequent operations</div></div></div>
             <div class="row wrap gap-sm">
               <button class="btn btn-primary" data-open-add-user>${icon("plus", "sm")} Add user</button>
@@ -294,7 +295,7 @@ export function renderAdmin(main, ctx = {}) {
           </section>
         </div>
         <aside class="dash-side">
-          <div class="panel side-panel">
+          <div class="panel side-panel" data-reveal>
             <div class="panel-head" style="margin-bottom:12px"><div><div class="panel-title">${icon("server", "sm")} Server</div><div class="panel-sub">Runtime information</div></div><span class="status-pill live"><span class="dot pulse"></span>Online</span></div>
             <div class="stack" style="gap:10px">
               <div class="row between"><span class="muted small">Engine</span><span class="chip accent mono">${esc(o.engine || "blood")}</span></div>
@@ -303,7 +304,7 @@ export function renderAdmin(main, ctx = {}) {
               <div class="row between"><span class="muted small">API base</span><span class="mono tiny">${esc(window.location.origin)}</span></div>
             </div>
           </div>
-          <div class="panel side-panel">
+          <div class="panel side-panel" data-reveal>
             <div class="panel-head" style="margin-bottom:10px"><div><div class="panel-title">${icon("shield", "sm")} Admin notes</div></div></div>
             <p class="small muted" style="line-height:1.55">Client-side admin checks are a redirect, not authorization — every admin API call is verified on the server. Deleting a user removes their workspace and profile rows.</p>
           </div>
@@ -315,7 +316,7 @@ export function renderAdmin(main, ctx = {}) {
     if (loading && !cache.users)
       return `<div class="empty">${icon("refresh", "lg")}<span>Loading users…</span></div>`;
     const users = cache.users || [];
-    return `<section class="panel panel-pad">
+    return `<section class="panel panel-pad" data-reveal>
       <div class="section-head" style="margin-bottom:14px">
         <div><div class="section-title">${icon("users", "sm")} Workspace users <span class="chip">${users.length}</span></div><div class="section-desc">Add, disable, reset passwords, export or import workspace data.</div></div>
         <div class="row gap-sm wrap admin-search-row">
@@ -380,7 +381,7 @@ export function renderAdmin(main, ctx = {}) {
     if (loading && !cache.snapshots)
       return `<div class="empty">${icon("refresh", "lg")}<span>Loading snapshots…</span></div>`;
     const snaps = cache.snapshots || [];
-    return `<section class="panel panel-pad">
+    return `<section class="panel panel-pad" data-reveal>
       <div class="section-head" style="margin-bottom:14px">
         <div><div class="section-title">${icon("archive", "sm")} All snapshots <span class="chip">${snaps.length}</span></div><div class="section-desc">Every archive snapshot across every workspace. Export the lot as one JSON document.</div></div>
         <div class="row gap-sm wrap admin-search-row">
@@ -403,7 +404,7 @@ export function renderAdmin(main, ctx = {}) {
         ? `<div class="history-grid">
         ${filtered
           .map((s, i) => {
-            return `<article class="archive-card" data-admin-snap="${s.id}" style="--i:${i}">
+            return `<article class="archive-card" data-reveal data-admin-snap="${s.id}" style="--i:${i}">
             <div class="archive-head"><div class="archive-ico">${icon("archive", "sm")}</div><div style="flex:1;min-width:0"><div class="archive-title">${esc(s.note || `Snapshot #${s.id}`)}</div><div class="archive-date">#${s.id} · ${esc(s.username || `user ${s.user_id}`)} · ${esc(fmtDate(s.created_at, true))}</div></div></div>
             <div class="row between"><div><div class="tiny faint" style="text-transform:uppercase;letter-spacing:.08em">Net worth</div><div class="archive-total">${fmtMoney(s.current_total)}</div></div><span class="chip">${esc(s.username || `user #${s.user_id}`)}</span></div>
             <div class="archive-actions">
@@ -427,7 +428,7 @@ export function renderAdmin(main, ctx = {}) {
       .join("");
     return `<div class="stack" style="gap:18px">
       <div class="admin-grid">
-        <section class="panel panel-pad">
+        <section class="panel panel-pad" data-reveal>
           <div class="panel-title">${icon("download", "sm")} Export a user's workspace</div>
           <div class="panel-sub" style="margin-bottom:14px">Downloads audit data, snapshots, history, ledger entities and transactions as one portable JSON document.</div>
           <div class="stack">
@@ -435,7 +436,7 @@ export function renderAdmin(main, ctx = {}) {
             <button class="btn btn-primary" data-admin-export-user>${icon("download", "sm")} Export JSON</button>
           </div>
         </section>
-        <section class="panel panel-pad">
+        <section class="panel panel-pad" data-reveal>
           <div class="panel-title">${icon("upload", "sm")} Import into a user's workspace</div>
           <div class="panel-sub" style="margin-bottom:14px">Replaces that user's audit, snapshots, history, ledger entities and transactions with the document's contents. Imported ids are remapped on the server.</div>
           <div class="stack">
@@ -444,11 +445,11 @@ export function renderAdmin(main, ctx = {}) {
           </div>
         </section>
       </div>
-      <section class="panel panel-pad">
+      <section class="panel panel-pad" data-reveal>
         <div class="panel-head"><div><div class="panel-title">${icon("archive", "sm")} Export all snapshots</div><div class="panel-sub">One document with every snapshot across every user.</div></div><button class="btn" data-export-all-snaps>${icon("download", "sm")} Export snapshots JSON</button></div>
         <div class="panel-head" style="margin-bottom:0"><div><div class="panel-title">${icon("refresh", "sm")} Portfolio backups</div><div class="panel-sub">Create and manage your own server-side backups in the Backups tab.</div></div><button class="btn" data-jump-tab="backups">${icon("chevronRight", "sm")} Open backups</button></div>
       </section>
-      <div class="pending-panel" style="border-color:var(--border);background:var(--surface)">
+      <div class="pending-panel" data-reveal style="border-color:var(--border);background:var(--surface)">
         <strong style="color:var(--muted)">${icon("alert", "sm")} Document format</strong>
         <p class="small muted">Documents use the FinancePro export schema: <code>{ exported_at, user_id, username, audit, snapshots, history, entities, transactions }</code>. Audit arrays may be JSON-encoded strings (server export) or arrays (client cache export). Exporting a user and re-importing it on another deployment is the supported migration path.</p>
       </div>
@@ -467,7 +468,7 @@ export function renderAdmin(main, ctx = {}) {
       )
       .join("");
     return `<div class="stack" style="gap:18px">
-      <section class="panel panel-pad">
+      <section class="panel panel-pad" data-reveal>
         <div class="section-head" style="margin-bottom:12px">
           <div><div class="section-title">${icon("database", "sm")} Create a server backup</div><div class="section-desc">Snapshots a user's dashboard data into the server backup table. Admin accounts have no workspace of their own; backups target normal users.</div></div>
         </div>
@@ -477,13 +478,13 @@ export function renderAdmin(main, ctx = {}) {
           <button class="btn btn-primary" data-create-backup>${icon("plus", "sm")} Create backup</button>
         </div>
       </section>
-      <section class="panel panel-pad">
+      <section class="panel panel-pad" data-reveal>
         <div class="panel-head"><div><div class="panel-title">${icon("layers", "sm")} Backups <span class="chip">${list.length}</span></div><div class="panel-sub">Restore points stored on the server</div></div></div>
         ${
           list.length
             ? `<div class="admin-grid">${list
                 .map(
-                  (b) => `<div class="backup-card" data-backup="${b.id}">
+                  (b) => `<div class="backup-card" data-reveal data-backup="${b.id}">
           <div class="row between"><span class="chip accent">${icon("database", "sm")} ${esc(b.backup_type || "manual")}</span><span class="chip">#${b.id}</span></div>
           <strong class="mono" style="font-size:18px">${fmtMoney(b.current_total)}</strong>
           <span class="tiny faint">${esc(fmtDate(b.created_at, true))} · ${timeAgo(b.created_at)} · ${esc(b.username || `user #${b.user_id}`)}</span>
@@ -502,7 +503,7 @@ export function renderAdmin(main, ctx = {}) {
       return `<div class="empty">${icon("refresh", "lg")}<span>Loading config…</span></div>`;
     const rows = cache.config || [];
     return `<div class="stack" style="gap:18px">
-      <section class="panel panel-pad">
+      <section class="panel panel-pad" data-reveal>
         <div class="section-head" style="margin-bottom:14px">
           <div><div class="section-title">${icon("settings", "sm")} System config <span class="chip">${rows.length}</span></div><div class="section-desc">Key / label / formula rows exposed publicly via <code>/api/config/</code> and shown as formula chips on the dashboard.</div></div>
         </div>
@@ -510,7 +511,7 @@ export function renderAdmin(main, ctx = {}) {
           ${
             rows
               .map(
-                (r, i) => `<div class="config-row" data-config-row="${i}">
+                (r, i) => `<div class="config-row" data-reveal data-config-row="${i}">
             <div class="field"><label>Key</label><input class="input mono" data-cfg-key value="${esc(r.key)}" readonly /></div>
             <div class="field"><label>Label</label><input class="input" data-cfg-label value="${esc(r.label || "")}" /></div>
             <div class="field"><label>Formula</label><input class="input mono" data-cfg-formula value="${esc(r.formula || "")}" /></div>
@@ -521,7 +522,7 @@ export function renderAdmin(main, ctx = {}) {
           }
         </div>
       </section>
-      <section class="panel panel-pad">
+      <section class="panel panel-pad" data-reveal>
         <div class="panel-title">${icon("plus", "sm")} Add or update a config row</div>
         <div class="panel-sub" style="margin-bottom:12px">If the key already exists it will be updated; otherwise a new row is appended.</div>
         <div class="config-row">
@@ -538,7 +539,7 @@ export function renderAdmin(main, ctx = {}) {
     if (loading && !cache.activity)
       return `<div class="empty">${icon("refresh", "lg")}<span>Loading activity…</span></div>`;
     const list = cache.activity || [];
-    return `<section class="panel panel-pad">
+    return `<section class="panel panel-pad" data-reveal>
       <div class="section-head" style="margin-bottom:14px">
         <div><div class="section-title">${icon("activity", "sm")} Activity log <span class="chip">${list.length}</span></div><div class="section-desc">Server-side audit trail, newest first (up to 500 rows).</div></div>
         <input class="input admin-search" id="admin-activity-search" placeholder="Filter activity…" style="width:220px" value="${esc(search.activity)}" aria-label="Filter activity" />
@@ -570,7 +571,7 @@ export function renderAdmin(main, ctx = {}) {
                 : /snapshot|history/.test(a.action)
                   ? "rose"
                   : "";
-            return `<div class="activity-row" style="--i:${Math.min(i, 20)}">
+            return `<div class="activity-row" data-reveal style="--i:${Math.min(i, 20)}">
             <div class="timeline-dot ${tone}">${icon(ico, "sm")}</div>
             <div class="timeline-body">
               <div class="row between wrap gap-sm"><span class="timeline-title">${esc(String(a.action || "").replaceAll("_", " "))}</span><span class="tiny faint mono">${esc(fmtDate(a.created_at, true))} · ${esc(timeAgo(a.created_at))}</span></div>
@@ -607,6 +608,7 @@ export function renderAdmin(main, ctx = {}) {
     const selEnd = focusId ? active.selectionEnd : null;
     page.innerHTML = `${headerHtml()}<div id="admin-content">${contentHtml()}</div>`;
     bind();
+    initScrollReveal(page);
     if (focusId) {
       const again = page.querySelector(`#${focusId}`);
       if (again) {
@@ -886,6 +888,7 @@ export function renderAdmin(main, ctx = {}) {
         if (!holder) return;
         holder.innerHTML = usersResultsHtml();
         bindUserRows(holder);
+        initScrollReveal(holder);
       });
     function bindUserRows(scope) {
       $$("tr[data-user]", scope).forEach((row) => {
@@ -973,6 +976,7 @@ export function renderAdmin(main, ctx = {}) {
         if (!holder) return;
         holder.innerHTML = snapshotsResultsHtml();
         bindSnapCards(holder);
+        initScrollReveal(holder);
       });
     $$("[data-export-all-snaps]", page).forEach((btn) =>
       btn.addEventListener("click", async () => {
@@ -1199,7 +1203,10 @@ export function renderAdmin(main, ctx = {}) {
       actSearch.addEventListener("input", () => {
         search.activity = actSearch.value;
         const holder = $("#admin-activity-results", page);
-        if (holder) holder.innerHTML = activityResultsHtml();
+        if (holder) {
+          holder.innerHTML = activityResultsHtml();
+          initScrollReveal(holder);
+        }
       });
 
     // On mobile the admin tab strip scrolls horizontally; keep the active tab in view.
