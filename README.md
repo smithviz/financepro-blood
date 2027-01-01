@@ -26,7 +26,32 @@ env -u LD_PRELOAD setsid nohup ./financepro \
 
 Open `http://127.0.0.1:8000/`.
 
-Reset to clean seed data: stop the server, `rm -rf data`, start again.
+### Data safety (updates + restarts)
+
+**Never delete `data/` to update, rebuild or restart the app.** `data/state.json` is
+the live database and is preserved across binary rebuilds and restarts. The server
+also keeps a rolling last-known-good copy at `data/state.prev.json` (written before
+every save) and preserves an unreadable file as `data/state.corrupt.json` instead of
+overwriting it with seed data.
+
+Back up before touching the server or deploying an update:
+
+```bash
+mkdir -p backups
+cp -p data/state.json "backups/state-$(date +%Y%m%d-%H%M%S).json"
+```
+
+To recover, stop the server and copy the chosen backup back to `data/state.json`
+(or copy `data/state.prev.json` over it), then start the server again.
+
+To intentionally reset to clean seed data, stop the server, back up first, then
+move the state file aside (never `rm -rf data`):
+
+```bash
+mkdir -p backups
+cp -p data/state.json "backups/state-before-reset-$(date +%Y%m%d-%H%M%S).json"
+mv data/state.json "backups/state-reset-$(date +%Y%m%d-%H%M%S).json"
+```
 
 ## Public link (quick tunnel)
 
@@ -83,9 +108,10 @@ history) belongs to the normal users (`amina` and `staff`).
 - **Entity ledgers:** full-screen `/:module/:id` sub-view (header and tabbar hidden)
   with a Volt balance hero, balance card, filter box, transaction rows with edit/
   delete, a labeled lime **Add transaction** pill that opens the new-entry modal
-  (date, description, amount), delete-all, and CSV/JSON export; transactions stay
-  in entry order (`id` ascending, first entered first) and running totals follow
-  that order. Ledger totals and dashboard item amounts stay reconciled in both
+  (date, description, amount), delete-all, and CSV/JSON export; transactions are
+  stored in entry order (`id` ascending) and running totals follow that order,
+  while the list is displayed newest first so a newly added transaction appears at
+  the top. Ledger totals and dashboard item amounts stay reconciled in both
   directions: adding/editing/deleting/clearing transactions updates the dashboard
   item amount, and editing an item amount (or adding an item with a non-zero
   amount) appends an opening/adjustment ledger transaction for the difference.
@@ -96,7 +122,10 @@ history) belongs to the normal users (`amina` and `staff`).
   tabbar) with tabs for overview, users, snapshots, data import/export, backups,
   config and activity. User rows for admins are marked "management only" and have
   no data actions; data import/export and backup targets exclude admin accounts;
-  all-snapshots view is view-only.
+  all-snapshots view is view-only. On phones the admin tabs become one horizontally
+  scrollable row (auto-centred on the active tab), stat cards form a two-column
+  grid, the users table becomes stacked labelled cards, and config/backup forms
+  stack full-width without horizontal page overflow.
 - **Offline awareness:** status pill + offline bar with Retry, cached dashboard,
   snapshots, history and ledger pages in `localStorage`, pending history sync queue
   replayed on reconnect.
@@ -146,10 +175,10 @@ Admin: `/api/admin/overview/`, `users/`, `user/{id}/data/`, `user/{id}/snapshots
 
 - `blood check` passes; `blood build --dev -o financepro` succeeds.
 - API regression (`api-full.py`) passed **136/136** on a clean seed, including
-  insertion-order ledger listing, audit/ledger reconciliation in both directions
-  (transaction add/edit/delete/delete-all and item amount edits), opening and
-  balance-adjustment transactions, and the aligned seed (8 entities, 13
-  transactions).
+  insertion-order ledger listing (API/running-total order; the UI displays newest
+  first), audit/ledger reconciliation in both directions (transaction
+  add/edit/delete/delete-all and item amount edits), opening and balance-adjustment
+  transactions, and the aligned seed (8 entities, 13 transactions).
 - Obscura browser regression on the Volt shell (`ui-verify.cjs`) passed **72/72**:
   login/setup/quick-access flows, admin management-only menu + account modal,
   admin route guards, all 7 admin tabs, user/snapshot/data/backup rules, Starting
@@ -157,14 +186,36 @@ Admin: `/api/admin/overview/`, `users/`, `user/{id}/data/`, `user/{id}/snapshots
   double-click applies override), Previous Total override, persistence across
   reload, Daily Profit recalculation, hero legend mapping + distribution segment
   order, all dashboard tabs, archive row save/actions, ledger navigation +
-  insertion-order rows + add-transaction modal syncing the dashboard card/total,
-  `/setup` route, zero console/page errors.
+  newest-first rows + add-transaction modal syncing the dashboard card/total and
+  appearing at the top with the recalculated running total, `/setup` route, zero
+  console/page errors.
 - Ledger balance round-trip browser check (`ledger-balance-ui.cjs`) passed
-  **17/17**: ledger item edit appends a Balance adjustment transaction and syncs
-  the dashboard card/total, transaction edit recalculates running totals and the
-  dashboard, transaction delete removes the adjustment and restores the audit
-  amount, dashboard item edit propagates to the ledger, insertion order stays
-  `id` ascending, zero console/page errors.
+  **17/17**: ledger item edit appends a Balance adjustment transaction (shown at
+  the top) and syncs the dashboard card/total, transaction edit recalculates
+  running totals and the dashboard, transaction delete removes the adjustment and
+  restores the audit amount, dashboard item edit propagates to the ledger,
+  display order stays newest first (`id` descending) while running totals stay in
+  insertion order (`id` ascending), zero console/page errors.
+- v2.6 reliability/UI fixes:
+  - **Live-data safety:** `load_state()` copies an unreadable state file to
+    `data/state.corrupt.json` before reseeding instead of silently overwriting it;
+    `save_state()` keeps the last valid state in `data/state.prev.json` before each
+    atomic write. Verified on a test copy with a corrupted JSON file and with a
+    save, and verified the live `data/state.json` kept the same SHA-256 and contents
+    (admin + PedroPOS, 3 entities, 4 transactions, 2 snapshots) across rebuilding
+    and restarting the binary.
+  - **No focus/flicker while typing:** ledger filtering and all three admin
+    searches now replace only their results container and rebind only new rows
+    instead of repainting the page; input focus/caret survives async data repaints.
+    Modals use explicit initial focus (removed scattered delayed focus stealing).
+    Verified by `v26-focus-during-load.cjs` **6/0** and the admin-mobile test.
+  - **Admin mobile layout:** `v26-admin-mobile.cjs` at 390×844 passed **11/0**
+    (single-row auto-centred tab strip, 2-column stat grid, stacked config rows,
+    users table as labelled cards, live search focus preservation on all three
+    searches and the ledger filter, no horizontal page overflow on all 7 tabs).
+  - **Newest-first ledger:** all browser suites above re-passed with API
+    **136/0**, UI **72/0**, ledger **17/0**, mobile **28/0**, public **7/0**, and
+    public tunnel assets byte-identical to local.
 - v2.4 motion probe confirmed live computed-style motion on the dashboard and
   ledger (hero glows, noise, card float, avatar/chevron bob, brand orb, tab icon,
   section mark, add icon, ambient beam, particles, ledger glow/noise/FAB) with
@@ -188,7 +239,8 @@ Admin: `/api/admin/overview/`, `users/`, `user/{id}/data/`, `user/{id}/snapshots
   zero console errors).
 - Screenshot review covered login (password + quick access, mobile), dashboard
   dark/light + mobile, history dark/light + mobile, ledger desktop/mobile + add
-  modal, simplified item modal, setup, and admin overview/users/data/backups; the
+  modal, simplified item modal, setup, and all 7 admin tabs on mobile
+  (overview/users/snapshots/data/backups/config/activity) plus desktop; the
   ambient particle layer uses explicit radial dots to avoid Obscura tiling/mask
   artifacts. Icon+label button widths (archive actions, ledger FAB) have explicit
   minimums because Obscura under-measures intrinsic text widths.

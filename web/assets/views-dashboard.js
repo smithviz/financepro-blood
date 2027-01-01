@@ -144,6 +144,7 @@ function openVerifyPasswordModal() {
       iconName: "lock",
       size: "sm",
       body,
+      initialFocus: "#override-pw",
       footer: `<button class="btn" data-cancel-verify>Abort</button><button class="btn btn-primary" id="override-verify-btn">${icon("check", "sm")} Verify</button>`,
       onClose: () => finish(false),
     });
@@ -187,7 +188,6 @@ function openVerifyPasswordModal() {
     $("[data-cancel-verify]", ctrl.footer).addEventListener("click", () =>
       finish(false),
     );
-    setTimeout(() => input.focus(), 60);
   });
 }
 
@@ -209,6 +209,8 @@ function openOverrideValueModal({ title, label, initial, hint }) {
       iconName: "edit",
       size: "sm",
       body,
+      initialFocus: "#override-value",
+      selectInitial: true,
       footer: `<button class="btn" data-cancel-override>Cancel</button><button class="btn btn-primary" id="override-save-btn">${icon("check", "sm")} Apply override</button>`,
       onClose: () => finish(null),
     });
@@ -233,10 +235,6 @@ function openOverrideValueModal({ title, label, initial, hint }) {
       finish(null);
       ctrl.close();
     });
-    setTimeout(() => {
-      input.focus();
-      input.select();
-    }, 60);
   });
 }
 
@@ -311,6 +309,8 @@ export function openItemEditor(module, item = null, onDone) {
     title: isNew ? `Add ${meta.label} item` : `Edit ${meta.label} item`,
     iconName: meta.icon,
     body,
+    initialFocus: "#item-name",
+    selectInitial: !isNew,
     footer: `<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="item-save">${icon("check", "sm")} ${isNew ? "Add item" : "Save changes"}</button>`,
   });
   const nameInput = $("#item-name", body);
@@ -367,10 +367,6 @@ export function openItemEditor(module, item = null, onDone) {
       save();
     }
   });
-  setTimeout(() => {
-    nameInput.focus();
-    nameInput.select();
-  }, 40);
 }
 
 export async function deleteItem(module, item, onDone) {

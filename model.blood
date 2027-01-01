@@ -308,6 +308,8 @@ fn load_state() -> AppState needs { std.sys.Fs } {
         if text.len() > 0 {
             let decoded: Option<AppState> = try { .Some(std.json.decode<AppState>(text)?) } catch { std.json.Bad { .. } => .None }
             if decoded is .Some(v) { return v }
+            // Never overwrite unreadable state with seed data: keep a copy first.
+            std.sys.Fs.write_atomic("data/state.corrupt.json".clone(), std.bytes.of_str(text)) ?? ()
         }
     }
     let seeded = seed_state()
@@ -317,8 +319,23 @@ fn load_state() -> AppState needs { std.sys.Fs } {
 
 fn save_state(st: AppState) needs { std.sys.Fs } {
     std.sys.Fs.make_dir_all("data") ?? ()
+    let path = state_file()
+    // Keep the last known-good state as a rolling backup before every write.
+    let exists: bool = std.sys.Fs.exists(path) ?? false
+    if exists {
+        let prevText: str = std.sys.Fs.read_text(path) ?? ""
+        if prevText.len() > 0 {
+            let valid: bool = try {
+                let _prev: AppState = std.json.decode<AppState>(prevText)?
+                true
+            } catch { std.json.Bad { .. } => false }
+            if valid {
+                std.sys.Fs.write_atomic("data/state.prev.json".clone(), std.bytes.of_str(prevText)) ?? ()
+            }
+        }
+    }
     let text = std.json.encode(st)
-    std.sys.Fs.write_atomic(state_file(), std.bytes.of_str(text)) ?? ()
+    std.sys.Fs.write_atomic(path, std.bytes.of_str(text)) ?? ()
 }
 
 fn next_id(mut st: AppState) -> u64 {

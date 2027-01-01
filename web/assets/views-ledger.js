@@ -253,12 +253,13 @@ export function renderLedger(main, ctx = {}) {
         <label for="tx-desc">Description</label>
         <input class="input" id="tx-desc" maxlength="160" placeholder="e.g. Restock from Lumina" value="${esc(form.description || "")}" />
       </div>
-      <p class="tiny faint">Use a negative amount for money out. Running totals follow the order entries were added.</p>
+      <p class="tiny faint">Use a negative amount for money out. New transactions appear at the top; running totals follow the order entries were added.</p>
     </form>`);
     const ctrl = openModal({
       title: "Add Transaction",
       iconName: "plus",
       body,
+      initialFocus: "#tx-desc",
       footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-primary" id="tx-add-btn">${icon("plus", "sm")} Add transaction</button>`,
     });
     let busy = false;
@@ -350,7 +351,6 @@ export function renderLedger(main, ctx = {}) {
         submit();
       }
     });
-    setTimeout(() => $("#tx-desc", body)?.focus(), 60);
   }
 
   async function deleteTransaction(tx) {
@@ -435,6 +435,8 @@ export function renderLedger(main, ctx = {}) {
       title: `Edit transaction #${d.id}`,
       iconName: "edit",
       body,
+      initialFocus: "#tx-edit-desc",
+      selectInitial: true,
       footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-primary" id="tx-edit-save">${icon("check", "sm")} Save changes</button>`,
     });
     async function save() {
@@ -502,7 +504,6 @@ export function renderLedger(main, ctx = {}) {
         save();
       }
     });
-    setTimeout(() => $("#tx-edit-desc", body)?.select(), 50);
   }
 
   function exportLedger() {
@@ -526,13 +527,57 @@ export function renderLedger(main, ctx = {}) {
     );
   };
 
+  // Running totals are computed oldest → newest (id ascending), but the list is
+  // displayed newest first so a freshly added transaction appears at the top.
+  function txResultsHtml() {
+    if (loading)
+      return `<div class="empty"><div class="empty-ico">${icon("refresh", "lg")}</div><span>Loading transactions…</span></div>`;
+    const list = filteredTxs().slice().reverse();
+    if (!list.length) {
+      return `<div class="fp-lempty">
+                  <div class="fp-lempty-ico">${icon("wallet", "xl")}</div>
+                  <strong>${filter ? "No matching transactions" : "No transactions yet"}</strong>
+                  <span>${filter ? "Try a different filter." : "Tap the + button below to record your first transaction for this account"}</span>
+                </div>`;
+    }
+    return `<div class="tx-head"><span>Date</span><span>Description</span><span>Amount</span><span>Running total</span><span></span></div>
+              <div class="tx-list">
+                ${list
+                  .map(
+                    (
+                      t,
+                      i,
+                    ) => `<div class="tx-row" data-tx="${t.id}" style="--i:${i}">
+                  <div class="tx-date">${esc(t.tx_date || "—")}</div>
+                  <div class="tx-desc">${esc(t.description || "—")}${t._local ? ` <span class="chip warn tiny">local</span>` : ""}</div>
+                  <div class="tx-amount ${t.amount < 0 ? "neg" : "pos"}">${fmtSigned(t.amount)}</div>
+                  <div class="tx-running">${fmtMoney(t.running_total)}</div>
+                  <div class="tx-actions">
+                    <button class="icon-btn sm" data-tx-edit title="Edit transaction" aria-label="Edit transaction">${icon("edit", "sm")}</button>
+                    <button class="icon-btn sm danger" data-tx-del title="Delete transaction" aria-label="Delete transaction">${icon("trash", "sm")}</button>
+                  </div>
+                </div>`,
+                  )
+                  .join("")}
+              </div>`;
+  }
+
   function paint() {
+    const active = document.activeElement;
+    const focusId =
+      active &&
+      page.contains(active) &&
+      /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) &&
+      active.id
+        ? active.id
+        : "";
+    const selStart = focusId ? active.selectionStart : null;
+    const selEnd = focusId ? active.selectionEnd : null;
     const entTotal = entity
       ? Number(entity.total) || 0
       : txs.reduce((a, t) => a + (Number(t.amount) || 0), 0);
     const txCount = txs.length;
     const latest = txs.length ? txs[txs.length - 1] : null;
-    const list = filteredTxs();
     const itemAmount = itemNorm ? Number(itemNorm.amount) || 0 : 0;
     const diff = entTotal - itemAmount;
     const latestDate = latest ? latest.tx_date : "";
@@ -571,41 +616,12 @@ export function renderLedger(main, ctx = {}) {
           <div class="fp-lpanel-head">
             <div>
               <div class="fp-lpanel-title">${icon("layers", "sm")} Transactions <span class="fp-lpanel-count">${txCount}</span></div>
-              <div class="fp-lpanel-sub">Running totals follow the order entries were added${offline ? " · showing cached entries" : ""}.</div>
+              <div class="fp-lpanel-sub">Newest first · running totals follow the order entries were added${offline ? " · showing cached entries" : ""}.</div>
             </div>
             <input class="input fp-lfilter" id="tx-filter" placeholder="Filter description or date…" value="${esc(filter)}" aria-label="Filter transactions" />
           </div>
 
-          ${
-            loading
-              ? `<div class="empty"><div class="empty-ico">${icon("refresh", "lg")}</div><span>Loading transactions…</span></div>`
-              : list.length
-                ? `<div class="tx-head"><span>Date</span><span>Description</span><span>Amount</span><span>Running total</span><span></span></div>
-              <div class="tx-list">
-                ${list
-                  .map(
-                    (
-                      t,
-                      i,
-                    ) => `<div class="tx-row" data-tx="${t.id}" style="--i:${i}">
-                  <div class="tx-date">${esc(t.tx_date || "—")}</div>
-                  <div class="tx-desc">${esc(t.description || "—")}${t._local ? ` <span class="chip warn tiny">local</span>` : ""}</div>
-                  <div class="tx-amount ${t.amount < 0 ? "neg" : "pos"}">${fmtSigned(t.amount)}</div>
-                  <div class="tx-running">${fmtMoney(t.running_total)}</div>
-                  <div class="tx-actions">
-                    <button class="icon-btn sm" data-tx-edit title="Edit transaction" aria-label="Edit transaction">${icon("edit", "sm")}</button>
-                    <button class="icon-btn sm danger" data-tx-del title="Delete transaction" aria-label="Delete transaction">${icon("trash", "sm")}</button>
-                  </div>
-                </div>`,
-                  )
-                  .join("")}
-              </div>`
-                : `<div class="fp-lempty">
-                  <div class="fp-lempty-ico">${icon("wallet", "xl")}</div>
-                  <strong>${filter ? "No matching transactions" : "No transactions yet"}</strong>
-                  <span>${filter ? "Try a different filter." : "Tap the + button below to record your first transaction for this account"}</span>
-                </div>`
-          }
+          <div id="tx-results">${txResultsHtml()}</div>
           <div class="fp-ledger-foot">
             <span class="tiny faint">${offline ? "Cached view · reconnecting automatically" : `Ledger id ${esc(module)}/${esc(entityKey)}`} · ${latestDate ? `latest entry ${esc(fmtDate(latestDate))}` : "no entries yet"}</span>
             <div class="row gap-sm">
@@ -624,6 +640,17 @@ export function renderLedger(main, ctx = {}) {
         </div>
       </div>`;
     bind();
+    if (focusId) {
+      const again = page.querySelector(`#${focusId}`);
+      if (again) {
+        again.focus();
+        if (selStart !== null) {
+          try {
+            again.setSelectionRange(selStart, selEnd);
+          } catch {}
+        }
+      }
+    }
   }
 
   function bind() {
@@ -681,31 +708,28 @@ export function renderLedger(main, ctx = {}) {
     $("[data-delete-all]", page)?.addEventListener("click", deleteAll);
     $("[data-export-ledger]", page)?.addEventListener("click", exportLedger);
 
-    $$(".tx-row", page).forEach((row) => {
-      const id = Number(row.dataset.tx);
-      const tx = txs.find((t) => t.id === id);
-      if (!tx) return;
-      $("[data-tx-edit]", row).addEventListener("click", () =>
-        openTxEditor(tx),
-      );
-      $("[data-tx-del]", row).addEventListener("click", () =>
-        deleteTransaction(tx),
-      );
-    });
+    function bindTxRows(scope) {
+      $$(".tx-row", scope).forEach((row) => {
+        const id = Number(row.dataset.tx);
+        const tx = txs.find((t) => t.id === id);
+        if (!tx) return;
+        $("[data-tx-edit]", row).addEventListener("click", () =>
+          openTxEditor(tx),
+        );
+        $("[data-tx-del]", row).addEventListener("click", () =>
+          deleteTransaction(tx),
+        );
+      });
+    }
+    bindTxRows(page);
     const filterEl = $("#tx-filter", page);
     if (filterEl) {
       filterEl.addEventListener("input", () => {
-        const pos = filterEl.selectionStart;
         filter = filterEl.value;
-        const active = document.activeElement === filterEl;
-        paint();
-        const again = $("#tx-filter", page);
-        if (again && active) {
-          again.focus();
-          try {
-            again.setSelectionRange(pos, pos);
-          } catch {}
-        }
+        const holder = $("#tx-results", page);
+        if (!holder) return;
+        holder.innerHTML = txResultsHtml();
+        bindTxRows(holder);
       });
     }
   }

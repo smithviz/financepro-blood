@@ -915,6 +915,9 @@ export function openModal({
   onClose,
   dismissible = true,
   iconName = "",
+  initialFocus = null,
+  selectInitial = false,
+  autoFocus = true,
 }) {
   const root = $("#modal-root");
   const backdrop =
@@ -993,11 +996,31 @@ export function openModal({
   root.appendChild(backdrop);
   modalStack.push(ctrl);
   requestAnimationFrame(() => {
-    const focusable = modal.querySelector(
-      "input:not([type=hidden]), select, textarea, button.btn-primary",
-    );
-    if (focusable) focusable.focus();
-    else modal.focus();
+    // Never steal focus if the user already tapped into the modal.
+    const current = document.activeElement;
+    if (current && current !== modal && modal.contains(current)) return;
+    let focusable = null;
+    if (initialFocus) {
+      focusable =
+        typeof initialFocus === "string"
+          ? modal.querySelector(initialFocus)
+          : initialFocus;
+      if (focusable && typeof focusable.focus !== "function") focusable = null;
+    }
+    if (!focusable && autoFocus)
+      focusable = modal.querySelector(
+        "input:not([type=hidden]), select, textarea, button.btn-primary",
+      );
+    if (focusable) {
+      focusable.focus();
+      if (selectInitial && typeof focusable.select === "function") {
+        try {
+          focusable.select();
+        } catch {}
+      }
+    } else {
+      modal.focus();
+    }
   });
   return ctrl;
 }
@@ -1021,6 +1044,7 @@ export function confirmDialog({
       iconName,
       body: `<p style="color:var(--muted);font-size:13.5px;line-height:1.6">${esc(message)}</p>`,
       footer: `<button class="btn" data-cancel>${esc(cancelText)}</button><button class="btn ${danger ? "btn-danger" : "btn-primary"}" data-confirm>${esc(confirmText)}</button>`,
+      initialFocus: "[data-confirm]",
       onClose: () => {
         if (!settled) resolve(false);
       },
@@ -1035,7 +1059,6 @@ export function confirmDialog({
       ctrl.close();
       resolve(true);
     });
-    setTimeout(() => $("[data-confirm]", ctrl.footer)?.focus(), 60);
   });
 }
 

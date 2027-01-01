@@ -723,6 +723,7 @@ function openChangePasswordModal() {
     iconName: "lock",
     size: "sm",
     body,
+    initialFocus: "#pw-old",
     footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-primary" id="pw-save">${icon("check", "sm")} Update password</button>`,
   });
   const msg = $("[data-pw-msg]", body);
@@ -779,7 +780,6 @@ function openChangePasswordModal() {
       save();
     }
   });
-  setTimeout(() => $("#pw-old", body)?.focus(), 40);
 }
 
 // ── ripple motion ─────────────────────────────────────────────────────────

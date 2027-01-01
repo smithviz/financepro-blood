@@ -315,6 +315,20 @@ export function renderAdmin(main, ctx = {}) {
     if (loading && !cache.users)
       return `<div class="empty">${icon("refresh", "lg")}<span>Loading users…</span></div>`;
     const users = cache.users || [];
+    return `<section class="panel panel-pad">
+      <div class="section-head" style="margin-bottom:14px">
+        <div><div class="section-title">${icon("users", "sm")} Workspace users <span class="chip">${users.length}</span></div><div class="section-desc">Add, disable, reset passwords, export or import workspace data.</div></div>
+        <div class="row gap-sm wrap admin-search-row">
+          <input class="input admin-search" id="admin-user-search" placeholder="Search users…" style="width:200px" value="${esc(search.users)}" aria-label="Search users" />
+          <button class="btn btn-primary" data-open-add-user>${icon("plus", "sm")} Add user</button>
+        </div>
+      </div>
+      <div id="admin-users-results">${usersResultsHtml()}</div>
+    </section>`;
+  }
+
+  function usersResultsHtml() {
+    const users = cache.users || [];
     const q = search.users.trim().toLowerCase();
     const filtered = users.filter(
       (u) =>
@@ -323,15 +337,7 @@ export function renderAdmin(main, ctx = {}) {
           .toLowerCase()
           .includes(q),
     );
-    return `<section class="panel panel-pad">
-      <div class="section-head" style="margin-bottom:14px">
-        <div><div class="section-title">${icon("users", "sm")} Workspace users <span class="chip">${users.length}</span></div><div class="section-desc">Add, disable, reset passwords, export or import workspace data.</div></div>
-        <div class="row gap-sm wrap">
-          <input class="input" id="admin-user-search" placeholder="Search users…" style="width:200px" value="${esc(search.users)}" aria-label="Search users" />
-          <button class="btn btn-primary" data-open-add-user>${icon("plus", "sm")} Add user</button>
-        </div>
-      </div>
-      <div class="table-wrap">
+    return `<div class="table-wrap">
         <table class="data-table">
           <thead><tr><th>User</th><th>Role</th><th>Access code</th><th>Status</th><th>Data</th><th>Current total</th><th>Last login</th><th style="text-align:right">Actions</th></tr></thead>
           <tbody>
@@ -342,50 +348,59 @@ export function renderAdmin(main, ctx = {}) {
                       const isMe = u.id === S.user.id;
                       const isAdminRow = u.user_type === "admin";
                       return `<tr data-user="${u.id}">
-                <td><div class="cell-user"><div class="avatar">${esc((u.username || "?").slice(0, 2).toUpperCase())}</div><div><div class="strong">${esc(u.username)}${isMe ? ` <span class="chip accent tiny">you</span>` : ""}</div><div class="tiny faint">#${u.id} · joined ${esc(fmtDate(u.created_at))}</div></div></div></td>
-                <td><span class="chip ${u.user_type === "admin" ? "accent" : ""}">${esc(u.user_type)}</span></td>
-                <td><span class="mono small">${esc(u.access_code || "—")}</span> <button class="icon-btn sm" data-copy-code title="Copy access code" aria-label="Copy access code">${icon("copy", "sm")}</button></td>
-                <td><button class="switch ${u.is_active ? "on" : ""}" data-toggle-active role="switch" aria-checked="${u.is_active}" aria-label="Toggle active for ${esc(u.username)}" ${isMe ? "disabled title='Cannot disable yourself'" : ""}></button></td>
-                <td>${isAdminRow ? `<span class="chip accent tiny">management only</span>` : `<span class="tiny">${u.snapshot_count} snapshots · ${u.history_count} history</span>`}</td>
-                <td class="mono strong">${isAdminRow ? `<span class="faint">—</span>` : fmtMoney(u.current_total)}</td>
-                <td><span class="tiny muted">${u.last_login ? esc(timeAgo(u.last_login)) : "never"}</span></td>
-                <td><div class="row gap-sm" style="justify-content:flex-end">
-                  ${isAdminRow ? "" : `<button class="icon-btn sm" data-user-view title="View data" aria-label="View data">${icon("eye", "sm")}</button>
+                <td data-label="User"><div class="cell-user"><div class="avatar">${esc((u.username || "?").slice(0, 2).toUpperCase())}</div><div><div class="strong">${esc(u.username)}${isMe ? ` <span class="chip accent tiny">you</span>` : ""}</div><div class="tiny faint">#${u.id} · joined ${esc(fmtDate(u.created_at))}</div></div></div></td>
+                <td data-label="Role"><span class="chip ${u.user_type === "admin" ? "accent" : ""}">${esc(u.user_type)}</span></td>
+                <td data-label="Access code"><span class="mono small">${esc(u.access_code || "—")}</span> <button class="icon-btn sm" data-copy-code title="Copy access code" aria-label="Copy access code">${icon("copy", "sm")}</button></td>
+                <td data-label="Status"><button class="switch ${u.is_active ? "on" : ""}" data-toggle-active role="switch" aria-checked="${u.is_active}" aria-label="Toggle active for ${esc(u.username)}" ${isMe ? "disabled title='Cannot disable yourself'" : ""}></button></td>
+                <td data-label="Data">${isAdminRow ? `<span class="chip accent tiny">management only</span>` : `<span class="tiny">${u.snapshot_count} snapshots · ${u.history_count} history</span>`}</td>
+                <td data-label="Current total" class="mono strong">${isAdminRow ? `<span class="faint">—</span>` : fmtMoney(u.current_total)}</td>
+                <td data-label="Last login"><span class="tiny muted">${u.last_login ? esc(timeAgo(u.last_login)) : "never"}</span></td>
+                <td data-label="Actions"><div class="row gap-sm admin-row-actions" style="justify-content:flex-end">
+                  ${
+                    isAdminRow
+                      ? ""
+                      : `<button class="icon-btn sm" data-user-view title="View data" aria-label="View data">${icon("eye", "sm")}</button>
                   <button class="icon-btn sm" data-user-export title="Export data" aria-label="Export data">${icon("download", "sm")}</button>
-                  <button class="icon-btn sm" data-user-import title="Import data" aria-label="Import data">${icon("upload", "sm")}</button>`}
+                  <button class="icon-btn sm" data-user-import title="Import data" aria-label="Import data">${icon("upload", "sm")}</button>`
+                  }
                   <button class="icon-btn sm" data-user-reset title="Reset password" aria-label="Reset password">${icon("key", "sm")}</button>
                   <button class="icon-btn sm danger" data-user-delete title="Delete user" aria-label="Delete user" ${isMe || isAdminRow ? "disabled" : ""}>${icon("trash", "sm")}</button>
                 </div></td>
               </tr>`;
                     })
                     .join("")
-                : `<tr><td colspan="8"><div class="empty">${icon("users", "lg")}<span>No users match “${esc(search.users)}”.</span></div></td></tr>`
+                : `<tr class="admin-empty-row"><td colspan="8"><div class="empty">${icon("users", "lg")}<span>No users match “${esc(search.users)}”.</span></div></td></tr>`
             }
           </tbody>
         </table>
-      </div>
-    </section>`;
+      </div>`;
   }
 
   function snapshotsTabHtml() {
     if (loading && !cache.snapshots)
       return `<div class="empty">${icon("refresh", "lg")}<span>Loading snapshots…</span></div>`;
     const snaps = cache.snapshots || [];
+    return `<section class="panel panel-pad">
+      <div class="section-head" style="margin-bottom:14px">
+        <div><div class="section-title">${icon("archive", "sm")} All snapshots <span class="chip">${snaps.length}</span></div><div class="section-desc">Every archive snapshot across every workspace. Export the lot as one JSON document.</div></div>
+        <div class="row gap-sm wrap admin-search-row">
+          <input class="input admin-search" id="admin-snap-search" placeholder="Search snapshots…" style="width:200px" value="${esc(search.snapshots)}" aria-label="Search snapshots" />
+          <button class="btn" data-export-all-snaps>${icon("download", "sm")} Export all snapshots</button>
+        </div>
+      </div>
+      <div id="admin-snap-results">${snapshotsResultsHtml()}</div>
+    </section>`;
+  }
+
+  function snapshotsResultsHtml() {
+    const snaps = cache.snapshots || [];
     const q = search.snapshots.trim().toLowerCase();
     const filtered = snaps.filter(
       (s) => !q || `${s.username} ${s.note} ${s.id}`.toLowerCase().includes(q),
     );
-    return `<section class="panel panel-pad">
-      <div class="section-head" style="margin-bottom:14px">
-        <div><div class="section-title">${icon("archive", "sm")} All snapshots <span class="chip">${snaps.length}</span></div><div class="section-desc">Every archive snapshot across every workspace. Export the lot as one JSON document.</div></div>
-        <div class="row gap-sm wrap">
-          <input class="input" id="admin-snap-search" placeholder="Search snapshots…" style="width:200px" value="${esc(search.snapshots)}" aria-label="Search snapshots" />
-          <button class="btn" data-export-all-snaps>${icon("download", "sm")} Export all snapshots</button>
-        </div>
-      </div>
-      ${
-        filtered.length
-          ? `<div class="history-grid">
+    return `${
+      filtered.length
+        ? `<div class="history-grid">
         ${filtered
           .map((s, i) => {
             return `<article class="archive-card" data-admin-snap="${s.id}" style="--i:${i}">
@@ -398,9 +413,8 @@ export function renderAdmin(main, ctx = {}) {
           })
           .join("")}
       </div>`
-          : `<div class="empty"><div class="empty-ico">${icon("archive", "lg")}</div><div><strong>No snapshots found</strong><br/><span class="small">Snapshots saved by any user will appear here.</span></div></div>`
-      }
-    </section>`;
+        : `<div class="empty"><div class="empty-ico">${icon("archive", "lg")}</div><div><strong>No snapshots found</strong><br/><span class="small">${search.snapshots ? "Try a different search." : "Snapshots saved by any user will appear here."}</span></div></div>`
+    }`;
   }
 
   function dataTabHtml() {
@@ -457,9 +471,9 @@ export function renderAdmin(main, ctx = {}) {
         <div class="section-head" style="margin-bottom:12px">
           <div><div class="section-title">${icon("database", "sm")} Create a server backup</div><div class="section-desc">Snapshots a user's dashboard data into the server backup table. Admin accounts have no workspace of their own; backups target normal users.</div></div>
         </div>
-        <div class="row wrap gap-sm" style="align-items:end">
-          <div class="field" style="min-width:200px;flex:1"><label for="backup-target">Target user</label><select class="select" id="backup-target">${opts || `<option value="">No users</option>`}</select></div>
-          <div class="field" style="min-width:160px"><label for="backup-type">Backup type</label><select class="select" id="backup-type"><option value="manual">manual</option><option value="pre-import">pre-import</option><option value="pre-restore">pre-restore</option><option value="daily">daily</option></select></div>
+        <div class="row wrap gap-sm admin-form-row" style="align-items:end">
+          <div class="field admin-field admin-field-grow" style="min-width:200px;flex:1"><label for="backup-target">Target user</label><select class="select" id="backup-target">${opts || `<option value="">No users</option>`}</select></div>
+          <div class="field admin-field" style="min-width:160px"><label for="backup-type">Backup type</label><select class="select" id="backup-type"><option value="manual">manual</option><option value="pre-import">pre-import</option><option value="pre-restore">pre-restore</option><option value="daily">daily</option></select></div>
           <button class="btn btn-primary" data-create-backup>${icon("plus", "sm")} Create backup</button>
         </div>
       </section>
@@ -524,6 +538,17 @@ export function renderAdmin(main, ctx = {}) {
     if (loading && !cache.activity)
       return `<div class="empty">${icon("refresh", "lg")}<span>Loading activity…</span></div>`;
     const list = cache.activity || [];
+    return `<section class="panel panel-pad">
+      <div class="section-head" style="margin-bottom:14px">
+        <div><div class="section-title">${icon("activity", "sm")} Activity log <span class="chip">${list.length}</span></div><div class="section-desc">Server-side audit trail, newest first (up to 500 rows).</div></div>
+        <input class="input admin-search" id="admin-activity-search" placeholder="Filter activity…" style="width:220px" value="${esc(search.activity)}" aria-label="Filter activity" />
+      </div>
+      <div id="admin-activity-results">${activityResultsHtml()}</div>
+    </section>`;
+  }
+
+  function activityResultsHtml() {
+    const list = cache.activity || [];
     const q = search.activity.trim().toLowerCase();
     const filtered = list.filter(
       (a) =>
@@ -532,14 +557,9 @@ export function renderAdmin(main, ctx = {}) {
           .toLowerCase()
           .includes(q),
     );
-    return `<section class="panel panel-pad">
-      <div class="section-head" style="margin-bottom:14px">
-        <div><div class="section-title">${icon("activity", "sm")} Activity log <span class="chip">${list.length}</span></div><div class="section-desc">Server-side audit trail, newest first (up to 500 rows).</div></div>
-        <input class="input" id="admin-activity-search" placeholder="Filter activity…" style="width:220px" value="${esc(search.activity)}" aria-label="Filter activity" />
-      </div>
-      ${
-        filtered.length
-          ? `<div class="timeline-list" style="margin-top:0">
+    return `${
+      filtered.length
+        ? `<div class="timeline-list" style="margin-top:0">
         ${filtered
           .map((a, i) => {
             const ico = ACTION_ICONS[a.action] || "activity";
@@ -560,9 +580,8 @@ export function renderAdmin(main, ctx = {}) {
           })
           .join("")}
       </div>`
-          : `<div class="empty"><div class="empty-ico">${icon("activity", "lg")}</div><div><strong>No activity found</strong><br/><span class="small">${search.activity ? "Try a different filter." : "Actions will appear here as users work."}</span></div></div>`
-      }
-    </section>`;
+        : `<div class="empty"><div class="empty-ico">${icon("activity", "lg")}</div><div><strong>No activity found</strong><br/><span class="small">${search.activity ? "Try a different filter." : "Actions will appear here as users work."}</span></div></div>`
+    }`;
   }
 
   function contentHtml() {
@@ -576,8 +595,29 @@ export function renderAdmin(main, ctx = {}) {
   }
 
   function paint() {
+    const active = document.activeElement;
+    const focusId =
+      active &&
+      page.contains(active) &&
+      /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) &&
+      active.id
+        ? active.id
+        : "";
+    const selStart = focusId ? active.selectionStart : null;
+    const selEnd = focusId ? active.selectionEnd : null;
     page.innerHTML = `${headerHtml()}<div id="admin-content">${contentHtml()}</div>`;
     bind();
+    if (focusId) {
+      const again = page.querySelector(`#${focusId}`);
+      if (again) {
+        again.focus();
+        if (selStart !== null) {
+          try {
+            again.setSelectionRange(selStart, selEnd);
+          } catch {}
+        }
+      }
+    }
   }
 
   // ── actions ─────────────────────────────────────────────────────────
@@ -841,108 +881,98 @@ export function renderAdmin(main, ctx = {}) {
     const userSearch = $("#admin-user-search", page);
     if (userSearch)
       userSearch.addEventListener("input", () => {
-        const pos = userSearch.selectionStart;
         search.users = userSearch.value;
-        const holder = $("#admin-content", page);
-        holder.innerHTML = usersTabHtml();
-        bind();
-        const again = $("#admin-user-search", page);
-        if (again) {
-          again.focus();
+        const holder = $("#admin-users-results", page);
+        if (!holder) return;
+        holder.innerHTML = usersResultsHtml();
+        bindUserRows(holder);
+      });
+    function bindUserRows(scope) {
+      $$("tr[data-user]", scope).forEach((row) => {
+        const uid = Number(row.dataset.user);
+        const user = (cache.users || []).find((u) => u.id === uid);
+        if (!user) return;
+        $("[data-copy-code]", row)?.addEventListener("click", async () => {
           try {
-            again.setSelectionRange(pos, pos);
-          } catch {}
-        }
-      });
-    $$("tr[data-user]", page).forEach((row) => {
-      const uid = Number(row.dataset.user);
-      const user = (cache.users || []).find((u) => u.id === uid);
-      if (!user) return;
-      $("[data-copy-code]", row)?.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(user.access_code || "");
-          toast.success("Copied", `Access code for ${user.username} copied.`);
-        } catch {
-          toast.info("Access code", `${user.username}: ${user.access_code}`);
-        }
-      });
-      $("[data-toggle-active]", row)?.addEventListener("click", async (e) => {
-        if (uid === S.user.id) return;
-        const btn = e.currentTarget;
-        btn.disabled = true;
-        const res = await api("/api/admin/user/toggle/", {
-          method: "POST",
-          body: { user_id: uid, id: uid },
-          silent: true,
+            await navigator.clipboard.writeText(user.access_code || "");
+            toast.success("Copied", `Access code for ${user.username} copied.`);
+          } catch {
+            toast.info("Access code", `${user.username}: ${user.access_code}`);
+          }
         });
-        btn.disabled = false;
-        if (!res.ok) {
-          toast.error("Toggle failed", res.error || "Unknown error");
-          return;
-        }
-        const updated = res.data || { ...user, is_active: !user.is_active };
-        user.is_active = updated.is_active;
-        btn.classList.toggle("on", !!user.is_active);
-        btn.setAttribute("aria-checked", String(!!user.is_active));
-        toast.success(
-          user.is_active ? "User enabled" : "User disabled",
-          `${user.username} is now ${user.is_active ? "active" : "inactive"}.`,
+        $("[data-toggle-active]", row)?.addEventListener("click", async (e) => {
+          if (uid === S.user.id) return;
+          const btn = e.currentTarget;
+          btn.disabled = true;
+          const res = await api("/api/admin/user/toggle/", {
+            method: "POST",
+            body: { user_id: uid, id: uid },
+            silent: true,
+          });
+          btn.disabled = false;
+          if (!res.ok) {
+            toast.error("Toggle failed", res.error || "Unknown error");
+            return;
+          }
+          const updated = res.data || { ...user, is_active: !user.is_active };
+          user.is_active = updated.is_active;
+          btn.classList.toggle("on", !!user.is_active);
+          btn.setAttribute("aria-checked", String(!!user.is_active));
+          toast.success(
+            user.is_active ? "User enabled" : "User disabled",
+            `${user.username} is now ${user.is_active ? "active" : "inactive"}.`,
+          );
+          cache.overview = null;
+        });
+        $("[data-user-view]", row)?.addEventListener("click", () =>
+          openUserData(uid),
         );
-        cache.overview = null;
-      });
-      $("[data-user-view]", row)?.addEventListener("click", () =>
-        openUserData(uid),
-      );
-      $("[data-user-export]", row)?.addEventListener("click", () =>
-        exportUser(uid),
-      );
-      $("[data-user-import]", row)?.addEventListener("click", () =>
-        importIntoUser(uid),
-      );
-      $("[data-user-reset]", row)?.addEventListener("click", () =>
-        resetPassword(user),
-      );
-      $("[data-user-delete]", row)?.addEventListener("click", async () => {
-        if (uid === S.user.id) return;
-        const ok = await confirmDialog({
-          title: `Delete ${user.username}?`,
-          message: `This permanently removes ${user.username}'s login, audit data, snapshots, history, backups and ledger records. This cannot be undone.`,
-          confirmText: "Delete user",
-          danger: true,
-          iconName: "trash",
+        $("[data-user-export]", row)?.addEventListener("click", () =>
+          exportUser(uid),
+        );
+        $("[data-user-import]", row)?.addEventListener("click", () =>
+          importIntoUser(uid),
+        );
+        $("[data-user-reset]", row)?.addEventListener("click", () =>
+          resetPassword(user),
+        );
+        $("[data-user-delete]", row)?.addEventListener("click", async () => {
+          if (uid === S.user.id) return;
+          const ok = await confirmDialog({
+            title: `Delete ${user.username}?`,
+            message: `This permanently removes ${user.username}'s login, audit data, snapshots, history, backups and ledger records. This cannot be undone.`,
+            confirmText: "Delete user",
+            danger: true,
+            iconName: "trash",
+          });
+          if (!ok) return;
+          const res = await api("/api/users/delete/", {
+            method: "POST",
+            body: { id: uid, user_id: uid },
+            silent: true,
+          });
+          if (!res.ok) {
+            toast.error("Delete failed", res.error || "Unknown error");
+            return;
+          }
+          toast.success("User deleted", `${user.username} was removed.`);
+          cache.users = (cache.users || []).filter((u) => u.id !== uid);
+          cache.overview = null;
+          loadCurrent(true);
         });
-        if (!ok) return;
-        const res = await api("/api/users/delete/", {
-          method: "POST",
-          body: { id: uid, user_id: uid },
-          silent: true,
-        });
-        if (!res.ok) {
-          toast.error("Delete failed", res.error || "Unknown error");
-          return;
-        }
-        toast.success("User deleted", `${user.username} was removed.`);
-        cache.users = (cache.users || []).filter((u) => u.id !== uid);
-        cache.overview = null;
-        loadCurrent(true);
       });
-    });
+    }
+    bindUserRows(page);
 
     // snapshots
     const snapSearch = $("#admin-snap-search", page);
     if (snapSearch)
       snapSearch.addEventListener("input", () => {
-        const pos = snapSearch.selectionStart;
         search.snapshots = snapSearch.value;
-        $("#admin-content", page).innerHTML = snapshotsTabHtml();
-        bind();
-        const again = $("#admin-snap-search", page);
-        if (again) {
-          again.focus();
-          try {
-            again.setSelectionRange(pos, pos);
-          } catch {}
-        }
+        const holder = $("#admin-snap-results", page);
+        if (!holder) return;
+        holder.innerHTML = snapshotsResultsHtml();
+        bindSnapCards(holder);
       });
     $$("[data-export-all-snaps]", page).forEach((btn) =>
       btn.addEventListener("click", async () => {
@@ -964,71 +994,77 @@ export function renderAdmin(main, ctx = {}) {
         );
       }),
     );
-    $$(".archive-card[data-admin-snap]", page).forEach((card) => {
-      const snap = (cache.snapshots || []).find(
-        (s) => String(s.id) === card.dataset.adminSnap,
-      );
-      if (!snap) return;
-      const own = snap.user_id === S.user.id;
-      $("[data-admin-snap-view]", card)?.addEventListener("click", () => {
-        openSnapshotModal(
-          snap,
-          own
-            ? {
-                onRestore: async (s) => {
-                  const res = await api("/api/snapshot/restore/", {
-                    method: "POST",
-                    body: { id: s.id, snapshot_id: s.id },
-                    silent: true,
-                  });
-                  if (res.ok) {
-                    toast.success(
-                      "Snapshot restored",
-                      "It was restored into your own workspace (snapshot belongs to you).",
-                    );
-                  } else toast.error("Restore failed", res.error);
-                },
-                onDelete: async (s) => {
-                  const ok = await confirmDialog({
-                    title: "Delete snapshot?",
-                    message: `Snapshot #${s.id} will be removed from your archive.`,
-                    confirmText: "Delete snapshot",
-                    danger: true,
-                  });
-                  if (!ok) return;
-                  const res = await api("/api/snapshot/delete/", {
-                    method: "POST",
-                    body: { id: s.id, snapshot_id: s.id },
-                    silent: true,
-                  });
-                  if (res.ok) {
-                    toast.success("Snapshot deleted");
-                    loadCurrent(true);
-                  } else toast.error("Delete failed", res.error);
-                },
-              }
-            : {},
+    function bindSnapCards(scope) {
+      $$(".archive-card[data-admin-snap]", scope).forEach((card) => {
+        const snap = (cache.snapshots || []).find(
+          (s) => String(s.id) === card.dataset.adminSnap,
+        );
+        if (!snap) return;
+        const own = snap.user_id === S.user.id;
+        $("[data-admin-snap-view]", card)?.addEventListener("click", () => {
+          openSnapshotModal(
+            snap,
+            own
+              ? {
+                  onRestore: async (s) => {
+                    const res = await api("/api/snapshot/restore/", {
+                      method: "POST",
+                      body: { id: s.id, snapshot_id: s.id },
+                      silent: true,
+                    });
+                    if (res.ok) {
+                      toast.success(
+                        "Snapshot restored",
+                        "It was restored into your own workspace (snapshot belongs to you).",
+                      );
+                    } else toast.error("Restore failed", res.error);
+                  },
+                  onDelete: async (s) => {
+                    const ok = await confirmDialog({
+                      title: "Delete snapshot?",
+                      message: `Snapshot #${s.id} will be removed from your archive.`,
+                      confirmText: "Delete snapshot",
+                      danger: true,
+                    });
+                    if (!ok) return;
+                    const res = await api("/api/snapshot/delete/", {
+                      method: "POST",
+                      body: { id: s.id, snapshot_id: s.id },
+                      silent: true,
+                    });
+                    if (res.ok) {
+                      toast.success("Snapshot deleted");
+                      loadCurrent(true);
+                    } else toast.error("Delete failed", res.error);
+                  },
+                }
+              : {},
+          );
+        });
+        $("[data-admin-snap-del]", card)?.addEventListener(
+          "click",
+          async () => {
+            const ok = await confirmDialog({
+              title: "Delete snapshot?",
+              message: `Snapshot #${snap.id} will be removed from your archive.`,
+              confirmText: "Delete snapshot",
+              danger: true,
+            });
+            if (!ok) return;
+            const res = await api("/api/snapshot/delete/", {
+              method: "POST",
+              body: { id: snap.id, snapshot_id: snap.id },
+              silent: true,
+            });
+            if (res.ok) {
+              toast.success("Snapshot deleted");
+              loadCurrent(true);
+            } else toast.error("Delete failed", res.error);
+          },
         );
       });
-      $("[data-admin-snap-del]", card)?.addEventListener("click", async () => {
-        const ok = await confirmDialog({
-          title: "Delete snapshot?",
-          message: `Snapshot #${snap.id} will be removed from your archive.`,
-          confirmText: "Delete snapshot",
-          danger: true,
-        });
-        if (!ok) return;
-        const res = await api("/api/snapshot/delete/", {
-          method: "POST",
-          body: { id: snap.id, snapshot_id: snap.id },
-          silent: true,
-        });
-        if (res.ok) {
-          toast.success("Snapshot deleted");
-          loadCurrent(true);
-        } else toast.error("Delete failed", res.error);
-      });
-    });
+    }
+    bindSnapCards(page);
 
     // data tab
     $("[data-admin-export-user]", page)?.addEventListener("click", () => {
@@ -1161,18 +1197,21 @@ export function renderAdmin(main, ctx = {}) {
     const actSearch = $("#admin-activity-search", page);
     if (actSearch)
       actSearch.addEventListener("input", () => {
-        const pos = actSearch.selectionStart;
         search.activity = actSearch.value;
-        $("#admin-content", page).innerHTML = activityTabHtml();
-        bind();
-        const again = $("#admin-activity-search", page);
-        if (again) {
-          again.focus();
-          try {
-            again.setSelectionRange(pos, pos);
-          } catch {}
-        }
+        const holder = $("#admin-activity-results", page);
+        if (holder) holder.innerHTML = activityResultsHtml();
       });
+
+    // On mobile the admin tab strip scrolls horizontally; keep the active tab in view.
+    requestAnimationFrame(() => {
+      const strip = $(".admin-tabs", page);
+      const activeTab = $(".admin-tab.active", strip || page);
+      if (!strip || !activeTab) return;
+      const target =
+        activeTab.offsetLeft - (strip.clientWidth - activeTab.offsetWidth) / 2;
+      const max = Math.max(0, strip.scrollWidth - strip.clientWidth);
+      strip.scrollLeft = Math.max(0, Math.min(max, target));
+    });
   }
 
   unsubs.push(

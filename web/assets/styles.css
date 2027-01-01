@@ -10734,3 +10734,242 @@ body {
     animation: none !important;
   }
 }
+
+/* ── v2.6 admin mobile layout ───────────────────────────────────────────── */
+@media (max-width: 680px) {
+  .fp-view .section-head {
+    align-items: stretch;
+    gap: 10px;
+  }
+  .fp-view .section-head > div {
+    width: 100%;
+    min-width: 0;
+  }
+  .fp-view .admin-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 5px;
+    gap: 4px;
+    border-radius: 13px;
+    margin-bottom: 14px;
+  }
+  .fp-view .admin-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .fp-view .admin-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 8px 12px;
+  }
+  .admin-search-row {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .admin-search-row .admin-search {
+    flex: 1 1 160px;
+    width: auto !important;
+    min-width: 0;
+  }
+  .admin-search-row .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    justify-content: center;
+  }
+  .admin-search {
+    width: 100% !important;
+  }
+  .admin-form-row {
+    width: 100%;
+    align-items: stretch !important;
+  }
+  .admin-form-row .admin-field {
+    flex: 1 1 100%;
+    min-width: 0 !important;
+    width: 100%;
+  }
+  .admin-form-row .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .fp-view .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .fp-view .stat-card {
+    padding: 12px 11px;
+    border-radius: 14px;
+  }
+  .fp-view .stat-card .stat-ico {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    margin-bottom: 8px;
+  }
+  .fp-view .stat-card .stat-label {
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+  .fp-view .stat-card .stat-value {
+    font-size: 21px;
+    margin-top: 2px;
+  }
+  .fp-view .stat-card .tiny.faint {
+    font-size: 9.5px;
+  }
+  .fp-view .admin-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .fp-view .dash-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .fp-view .dash-side {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .fp-view .panel-pad {
+    padding: 13px;
+  }
+  .fp-view .panel-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .fp-view .panel-head > .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .fp-view .config-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+  .fp-view .config-row .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .fp-view .config-row .field input {
+    width: 100%;
+  }
+  .fp-view .table-wrap {
+    overflow-x: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .fp-view .data-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    border-collapse: separate;
+  }
+  .fp-view .data-table thead {
+    display: none;
+  }
+  .fp-view .data-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+  .fp-view .data-table tbody tr {
+    display: block;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .fp-view .data-table tbody tr:hover {
+    background: var(--surface);
+  }
+  .fp-view .data-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    padding: 7px 0;
+    border-bottom: 1px dashed var(--border);
+    text-align: right;
+  }
+  .fp-view .data-table td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--faint);
+    text-align: left;
+  }
+  .fp-view .data-table td:first-child {
+    display: block;
+    padding-top: 0;
+    text-align: left;
+  }
+  .fp-view .data-table td:first-child::before {
+    display: none;
+  }
+  .fp-view .data-table td:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .fp-view .data-table td .admin-row-actions {
+    flex: 1;
+    justify-content: flex-end !important;
+    flex-wrap: wrap;
+  }
+  .fp-view .data-table td .cell-user {
+    text-align: left;
+  }
+  .fp-view .data-table tr.admin-empty-row {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .fp-view .data-table tr.admin-empty-row td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .fp-view .data-table tr.admin-empty-row td::before {
+    display: none;
+  }
+  .fp-view .history-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .fp-view .archive-card {
+    min-width: 0;
+    padding: 13px;
+  }
+  .fp-view .activity-row {
+    padding: 10px;
+    gap: 9px;
+  }
+  .fp-view .timeline-body {
+    min-width: 0;
+  }
+  .fp-view .timeline-sub {
+    overflow-wrap: anywhere;
+  }
+  .fp-view .backup-card {
+    min-width: 0;
+  }
+}
+@media (max-width: 420px) {
+  .fp-view .stat-grid {
+    gap: 8px;
+  }
+  .fp-view .stat-card {
+    padding: 11px 10px;
+  }
+  .fp-view .stat-card .stat-value {
+    font-size: 19px;
+  }
+}
