@@ -100,16 +100,22 @@ history) belongs to the normal users (`amina` and `staff`).
 - **Offline awareness:** status pill + offline bar with Retry, cached dashboard,
   snapshots, history and ledger pages in `localStorage`, pending history sync queue
   replayed on reconnect.
-- **Motion & visual layer (Volt Ledger v2):** explicit radial star field and
-  drifting glow blobs and a sweeping light beam on a warm-obsidian canvas,
-  acid-lime primary controls, breathing hero glow and sheen, animated distribution
-  bar with matching three-account legend (lime POS, sky Bashi, orange People),
-  KPI tiles with pulsing accent glows, staggered card/legend/tab entrances with
-  periodic card sheen sweeps, floating ledger glows and row accents, pulsing FAB
-  ring and tabbar glow, count-up numbers, button ripples, hover lifts, animated
-  modal/context-menu/toast transitions, floating glass tabbar, and a
-  `prefers-reduced-motion` fallback. The warm-paper light theme is fully
-  supported.
+- **Motion & visual layer (Volt Ledger v2 + v2.4 alive layer):** explicit radial
+  star field and drifting glow blobs and a sweeping light beam on a warm-obsidian
+  canvas, acid-lime primary controls, breathing hero glow and sheen, animated
+  distribution bar with matching three-account legend (lime POS, sky Bashi,
+  orange People), KPI tiles with pulsing accent glows, staggered card/legend/tab
+  entrances with periodic card sheen sweeps, floating ledger glows and row accents,
+  pulsing FAB ring and tabbar glow, count-up numbers, button ripples, hover lifts,
+  animated modal/context-menu/toast transitions, floating glass tabbar, and a
+  `prefers-reduced-motion` fallback. The **v2.4 always-on layer** adds an orbiting
+  aurora backdrop, reverse sweeping light beam, twinkling + rising second star
+  layer, rotating hero/ledger conic aura and moving bottom edge light, noise
+  shimmer, flowing distribution segments, KPI accent-bar pulses, card corner aura
+  - gentle float + avatar bob + chevron nudge, section-mark pulse, ledger panel
+    top beam with latest-transaction accent pulse, header scan line, brand-orb bob,
+    FAB bob, tab-icon bob, auth logo ring + top-bar flow, and light-theme/reduced-
+    motion tuning. The warm-paper light theme is fully supported.
 
 ## API surface
 
@@ -146,6 +152,17 @@ Admin: `/api/admin/overview/`, `users/`, `user/{id}/data/`, `user/{id}/snapshots
   order, all dashboard tabs, archive row save/actions, ledger navigation +
   insertion-order rows + add-transaction modal syncing the dashboard card/total,
   `/setup` route, zero console/page errors.
+- Ledger balance round-trip browser check (`ledger-balance-ui.cjs`) passed
+  **17/17**: ledger item edit appends a Balance adjustment transaction and syncs
+  the dashboard card/total, transaction edit recalculates running totals and the
+  dashboard, transaction delete removes the adjustment and restores the audit
+  amount, dashboard item edit propagates to the ledger, insertion order stays
+  `id` ascending, zero console/page errors.
+- v2.4 motion probe confirmed live computed-style motion on the dashboard and
+  ledger (hero glows, noise, card float, avatar/chevron bob, brand orb, tab icon,
+  section mark, add icon, ambient beam, particles, ledger glow/noise/FAB) with
+  zero console/page errors; final CSS is 219,868 bytes and served through the
+  public tunnel with `cache-control: no-store`.
 - Mobile regression (`mobile-check.cjs`, 390×844) passed **28/28**: no horizontal
   overflow on login, admin tabs, dashboard tabs, history archive and ledger; tabbar
   and FAB visible; header/tabbar hidden on ledger; admin logout returns to login.
