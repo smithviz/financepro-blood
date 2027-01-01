@@ -50,7 +50,7 @@ export function renderLedger(main, ctx = {}) {
   main.innerHTML = "";
   main.appendChild(page);
   const fab = h(
-    `<button class="fp-fab" data-focus-add aria-label="Add transaction" title="Add transaction">${icon("plus", "lg")}</button>`,
+    `<button class="fp-fab" data-focus-add aria-label="Add transaction" title="Add transaction"><span class="fp-fab-ico">${icon("plus", "sm")}</span><span class="fp-fab-label">Add transaction</span></button>`,
   );
   main.appendChild(fab);
 

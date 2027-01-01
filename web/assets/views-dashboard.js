@@ -293,56 +293,28 @@ export function openItemEditor(module, item = null, onDone) {
         note: "",
         pinned: false,
       };
-  const body = h(`<form class="stack" id="item-form" novalidate>
+  const body = h(`<form class="stack item-form-v2" id="item-form" novalidate>
     <div class="field">
-      <label for="item-name">Name</label>
-      <input class="input" id="item-name" required maxlength="80" placeholder="${module === "mainshop" ? "e.g. Showroom stock" : module === "people" ? "e.g. Supplier payables" : "e.g. Operating capital"}" value="${esc(draft.name)}" />
+      <label for="item-name">Item name</label>
+      <input class="input" id="item-name" required maxlength="80" autocomplete="off" placeholder="${module === "mainshop" ? "e.g. Showroom stock" : module === "people" ? "e.g. Supplier payables" : "e.g. Operating capital"}" value="${esc(draft.name)}" />
     </div>
     <div class="field">
-      <label for="item-amount">Current amount (₦)</label>
-      <input class="input mono" id="item-amount" type="number" step="0.01" inputmode="decimal" value="${Number(draft.amount) || 0}" />
-    </div>
-    <div class="field-row">
-      <div class="field">
-        <label for="item-prev">Previous amount (₦)</label>
-        <input class="input mono" id="item-prev" type="number" step="0.01" inputmode="decimal" value="${Number(draft.previous_amount) || 0}" />
+      <label for="item-amount">Amount</label>
+      <div class="item-amount-wrap">
+        <span class="item-amount-sym">₦</span>
+        <input class="input mono item-amount-input" id="item-amount" type="number" step="0.01" inputmode="decimal" placeholder="0.00" value="${Number(draft.amount) || 0}" />
       </div>
-      <div class="field">
-        <label for="item-start">Starting balance (₦)</label>
-        <input class="input mono" id="item-start" type="number" step="0.01" inputmode="decimal" value="${Number(draft.starting_balance) || 0}" />
-      </div>
-    </div>
-    <div class="field">
-      <label for="item-note">Note <span class="faint">(optional)</span></label>
-      <textarea class="textarea" id="item-note" maxlength="200" placeholder="Short context shown on the card">${esc(draft.note || "")}</textarea>
-    </div>
-    <label class="checkline"><input type="checkbox" id="item-pinned" ${draft.pinned || isPinned(module, draft.id) ? "checked" : ""} /> Pin this item to the top of ${esc(meta.label)}</label>
-    <div class="field-row" style="grid-template-columns:1fr 1fr">
-      <div class="field"><label>Current total impact</label><div class="mono" style="font-size:18px;font-weight:700">${fmtSigned((meta.sign || 1) * (Number(draft.amount) || 0))}</div></div>
-      <div class="field"><label>Change vs previous</label><div class="mono" id="item-delta" style="font-size:18px;font-weight:700;color:${Number(draft.amount) - Number(draft.previous_amount) >= 0 ? "var(--ok)" : "#ff8fa1"}">${fmtSigned((Number(draft.amount) || 0) - (Number(draft.previous_amount) || 0))}</div></div>
+      <span class="item-form-hint">This amount shows on the card and updates the total.</span>
     </div>
   </form>`);
   const ctrl = openModal({
     title: isNew ? `Add ${meta.label} item` : `Edit ${meta.label} item`,
     iconName: meta.icon,
     body,
-    footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-primary" id="item-save">${icon("check", "sm")} ${isNew ? "Add item" : "Save changes"}</button>`,
+    footer: `<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" id="item-save">${icon("check", "sm")} ${isNew ? "Add item" : "Save changes"}</button>`,
   });
   const nameInput = $("#item-name", body);
   const amountInput = $("#item-amount", body);
-  const prevInput = $("#item-prev", body);
-  const startInput = $("#item-start", body);
-  const noteInput = $("#item-note", body);
-  const pinInput = $("#item-pinned", body);
-  const deltaEl = $("#item-delta", body);
-  function refreshDelta() {
-    const d = (Number(amountInput.value) || 0) - (Number(prevInput.value) || 0);
-    deltaEl.textContent = fmtSigned(d);
-    deltaEl.style.color = d >= 0 ? "var(--ok)" : "#ff8fa1";
-  }
-  [amountInput, prevInput].forEach((i) =>
-    i.addEventListener("input", refreshDelta),
-  );
   async function save() {
     const name = nameInput.value.trim();
     if (!name) {
@@ -356,29 +328,19 @@ export function openItemEditor(module, item = null, onDone) {
       amountInput.focus();
       return;
     }
-    const previous_amount = Number(prevInput.value) || 0;
-    const starting_balance = Number(startInput.value) || 0;
     const updated = normalizeItem({
       ...draft,
       name,
       amount,
-      previous_amount,
-      starting_balance,
-      note: noteInput.value.trim(),
-      pinned: pinInput.checked,
+      previous_amount: Number(draft.previous_amount) || 0,
+      starting_balance: Number(draft.starting_balance) || 0,
+      note: draft.note || "",
+      pinned: Boolean(draft.pinned),
     });
     const list = S.audit[module] || (S.audit[module] = []);
     const idx = list.findIndex((it) => String(it.id) === String(draft.id));
     if (idx >= 0) list[idx] = updated;
     else list.push(updated);
-    // keep localStorage pinned_items in sync with the checkbox
-    const pl = pinnedList();
-    const pid = `${module}/${updated.id}`;
-    const has = pl.includes(pid);
-    if (pinInput.checked && !has) pl.push(pid);
-    if (!pinInput.checked && has) pl.splice(pl.indexOf(pid), 1);
-    if (!pinInput.checked) updated.pinned = false;
-    storage.set("pinned_items", pl);
     recalcAudit(S.audit);
     setAuditLocal(S.audit);
     ctrl.close();
@@ -390,7 +352,6 @@ export function openItemEditor(module, item = null, onDone) {
     bus.emit("audit-dirty");
     const res = await saveAuditNow();
     if (res.ok) {
-      // refresh sidebar and totals; current view re-renders via audit event handled locally
       bus.emit("data-changed");
     } else if (res.networkError) {
       toast.warning(
@@ -402,10 +363,6 @@ export function openItemEditor(module, item = null, onDone) {
   $("#item-save", ctrl.footer).addEventListener("click", save);
   body.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && e.target.tagName === "INPUT") {
-      e.preventDefault();
-      save();
-    }
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
       save();
     }
@@ -816,15 +773,39 @@ export function renderDashboard(main, ctx = {}) {
       <div class="fp-hero-glow fp-hero-glow-a" aria-hidden="true"></div>
       <div class="fp-hero-glow fp-hero-glow-b" aria-hidden="true"></div>
       <div class="fp-hero-sheen" aria-hidden="true"></div>
-      <div class="fp-hero-label"><span class="fp-hero-label-ico">${icon("check", "sm")}</span> TOTAL</div>
-      <div class="fp-hero-amount" data-count-key="total" data-count="${m.current}" data-count-mode="money">${fmtMoney(m.current)}</div>
-      <div class="fp-hero-dist" aria-hidden="true">
-        <span class="fp-dist-seg seg-1" style="--w:${p1.toFixed(2)}%"></span>
-        <span class="fp-dist-seg seg-2" style="--w:${p2.toFixed(2)}%"></span>
-        <span class="fp-dist-seg seg-3" style="--w:${p3.toFixed(2)}%"></span>
+      <div class="fp-hero-main">
+        <div class="fp-hero-top">
+          <div class="fp-hero-label"><span class="fp-hero-label-ico">${icon("check", "sm")}</span> TOTAL</div>
+          <div class="fp-hero-active"><span class="fp-hero-active-dot"></span> ACTIVE <strong>${count} Items</strong></div>
+        </div>
+        <div class="fp-hero-amount" data-count-key="total" data-count="${m.current}" data-count-mode="money">${fmtMoney(m.current)}</div>
+        <div class="fp-hero-dist" aria-hidden="true">
+          <span class="fp-dist-seg seg-1" style="--w:${p1.toFixed(2)}%"></span>
+          <span class="fp-dist-seg seg-2" style="--w:${p3.toFixed(2)}%"></span>
+          <span class="fp-dist-seg seg-3" style="--w:${p2.toFixed(2)}%"></span>
+        </div>
+        <div class="fp-hero-caption">DISTRIBUTION ACROSS 3 ACCOUNTS</div>
       </div>
-      <div class="fp-hero-caption">DISTRIBUTION ACROSS 3 ACCOUNTS</div>
-      <div class="fp-hero-active"><span class="fp-hero-active-dot"></span> ACTIVE: <strong>${count} Items</strong></div>
+      <div class="fp-hero-legend">
+        <div class="fp-legend-row">
+          <span class="fp-legend-dot l1"></span>
+          <span class="fp-legend-name">POS &amp; Cash</span>
+          <span class="fp-legend-pct">${p1.toFixed(0)}%</span>
+          <span class="fp-legend-val">${fmtMoney(m.ms)}</span>
+        </div>
+        <div class="fp-legend-row">
+          <span class="fp-legend-dot l2"></span>
+          <span class="fp-legend-name">Bashi</span>
+          <span class="fp-legend-pct">${p2.toFixed(0)}%</span>
+          <span class="fp-legend-val">${fmtMoney(m.bs)}</span>
+        </div>
+        <div class="fp-legend-row">
+          <span class="fp-legend-dot l3"></span>
+          <span class="fp-legend-name">People</span>
+          <span class="fp-legend-pct">${p3.toFixed(0)}%</span>
+          <span class="fp-legend-val">${fmtMoney(m.pp)}</span>
+        </div>
+      </div>
     </section>`;
   }
 
@@ -891,25 +872,18 @@ export function renderDashboard(main, ctx = {}) {
   function itemCard(module, it, index, totalAbs) {
     const pinned = isPinned(module, it.id) || it.pinned;
     const amount = Number(it.amount) || 0;
-    const pct = totalAbs > 0 ? (amount / totalAbs) * 100 : 0;
-    const sub =
-      Math.abs(amount) < 0.005
-        ? "No activity"
-        : `${pct < 0 ? "-" : ""}${Math.abs(pct).toFixed(1)}% of total`;
-    const pctWidth = Math.max(0, Math.min(100, Math.abs(pct)));
     return `<article class="fp-card ${pinned ? "pinned" : ""}" data-item="${esc(it.id)}" data-module="${module}" style="--i:${index}" tabindex="0" role="button" aria-label="${esc(it.name)} ledger" title="${esc(it.note || it.name)}">
       <span class="fp-card-accent"></span>
       <div class="fp-card-top">
         <div class="fp-card-avatar">${esc(initials(it.name) || "?")}</div>
         <div class="fp-card-main">
           <div class="fp-card-name">${esc(it.name)} ${pinned ? `<span class="fp-pin" title="Pinned">${icon("pin", "sm")}</span>` : ""}</div>
-          <div class="fp-card-sub">${esc(sub)}</div>
-          <div class="fp-card-progress"><span style="--w:${pctWidth.toFixed(1)}%"></span></div>
         </div>
         <button class="fp-card-menu" data-menu title="More actions" aria-label="More actions">${icon("more", "sm")}</button>
       </div>
       <div class="fp-card-amount-row">
         <span class="fp-card-amount" data-count-key="item:${module}:${it.id}" data-count="${amount}" data-count-mode="money">${fmtMoney(amount)}</span>
+        <span class="fp-card-go">${icon("chevronRight", "sm")}</span>
       </div>
     </article>`;
   }

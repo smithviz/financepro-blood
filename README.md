@@ -1,8 +1,9 @@
-# GMC FinancePro — Aurora Ledger (Blood rewrite)
+# GMC FinancePro — Volt Ledger (Blood rewrite)
 
 A ground-up rewrite of GMC FinancePro in the [Blood](https://bloodlang.dev) programming
 language. One Blood binary serves both the JSON API and a no-build single-page app
-with a distinct "Aurora glass" UI.
+with its own original **Volt Ledger** UI — warm obsidian dark theme, acid-lime
+accents, sky and tangerine highlights, and a warm-paper light theme.
 
 - **Backend:** `api.blood` + `model.blood` (Blood v0.0.28, `http` package)
 - **Persistence:** JSON state file at `data/state.json` (auto-seeded on first run)
@@ -63,13 +64,15 @@ history) belongs to the normal users (`amina` and `staff`).
   **QUICK ACCESS** (6-digit access code) tabs, show/hide toggles, 7-day tokens,
   `/setup` server address with live connection test, change-password dialog,
   sign-out and light/dark toggle.
-- **Dashboard:** one compact Aurora shell mirroring the original live workflow:
-  sticky header (brand, save, theme, settings, sign-out), online status bar, hero
-  **TOTAL** card with a three-account distribution bar and active item count,
-  four KPI cards (**Starting**, **Previous total**, **Monthly profit**,
-  **Daily profits**), **POS / People / Bashi** section tabs synced to `?tab=`
-  with per-tab scroll restore, entity cards showing amount, share progress, pin
-  and context menu, add/edit item modal, and a fixed bottom tabbar
+- **Dashboard:** one compact Volt shell covering the live workflow:
+  sticky header (brand, save, theme, settings, sign-out), online status bar, an
+  obsidian hero **TOTAL** card with a three-account distribution bar, percentage
+  legend and active item count, four KPI cards (**Starting**, **Previous total**,
+  **Monthly profit**, **Daily profits**), **POS / People / Bashi** section tabs
+  synced to `?tab=` with per-tab scroll restore, clean entity cards that show
+  name + amount (swipe right, tap or Enter opens the ledger; menu holds pin/edit/
+  delete; context menu on long-press), a minimal **Add / Edit Item** modal that
+  asks only for **Item name** and **Amount**, and a floating pill bottom tabbar
   (`POS · PEOPLE · BASHI · HISTORY`). Pinned items sort first.
   **Starting balance / Previous total overrides:** displayed with `Locked /
 2x to Edit`; double-clicking Starting Balance asks for the account password via
@@ -77,11 +80,11 @@ history) belongs to the normal users (`amina` and `staff`).
   for the new value. Previous total double-click prompts directly. Overrides are
   persisted server-side with `previous_override` / `starting_override` flags and drive
   Daily Profit until new data is imported or restored.
-- **Entity ledgers:** full-screen `/:module/:id` sub-view (header and tabbar hidden,
-  matching the original detail screen) with a gradient balance hero, balance card,
-  filter box, transaction rows with edit/delete, add transaction via the floating
-  `+` button modal, delete-all, and CSV/JSON export; running totals recalculate in
-  date order on load.
+- **Entity ledgers:** full-screen `/:module/:id` sub-view (header and tabbar hidden)
+  with a Volt balance hero, balance card, filter box, transaction rows with edit/
+  delete, a labeled lime **Add transaction** pill that opens the new-entry modal
+  (date, description, amount), delete-all, and CSV/JSON export; running totals
+  recalculate in date order on load.
 - **Archive & history (`?tab=history`):** combined archive list of snapshots and
   history entries, save snapshot / save history modals, inspect/restore/delete via
   row menu, offline queue fallback for history saves, and server cache refresh.
@@ -93,10 +96,13 @@ history) belongs to the normal users (`amina` and `staff`).
 - **Offline awareness:** status pill + offline bar with Retry, cached dashboard,
   snapshots, history and ledger pages in `localStorage`, pending history sync queue
   replayed on reconnect.
-- **Motion & visual layer:** ambient star field and glow blobs, glass surfaces,
-  gradient hero with sheen, staggered card entrances, count-up numbers, button
-  ripples, hover lifts, animated modal/toast transitions, and a
-  `prefers-reduced-motion` fallback. Light and dark themes are both supported.
+- **Motion & visual layer (Volt Ledger v2):** explicit radial star field and
+  drifting glow blobs on a warm-obsidian canvas, acid-lime primary controls, hero
+  sheen and animated distribution bar, KPI tiles with per-card accent rails,
+  staggered card/legend/tab entrances, count-up numbers, button ripples, hover
+  lifts, animated modal/context-menu/toast transitions, floating glass tabbar, and
+  a `prefers-reduced-motion` fallback. The warm-paper light theme is fully
+  supported.
 
 ## API surface
 
@@ -120,7 +126,7 @@ Admin: `/api/admin/overview/`, `users/`, `user/{id}/data/`, `user/{id}/snapshots
 
 - `blood check` passes; `blood build --dev -o financepro` succeeds.
 - API regression (`api-full.py`) passed **122/122** on a clean seed.
-- Obscura browser regression on the new shell (`ui-verify.cjs`) passed **67/67**:
+- Obscura browser regression on the Volt shell (`ui-verify.cjs`) passed **67/67**:
   login/setup/quick-access flows, admin management-only menu + account modal,
   admin route guards, all 7 admin tabs, user/snapshot/data/backup rules, Starting
   Balance password gate (wrong password denied, right password unlocks, second
@@ -136,5 +142,7 @@ Admin: `/api/admin/overview/`, `users/`, `user/{id}/data/`, `user/{id}/snapshots
   zero console errors).
 - Screenshot review covered login (password + quick access, mobile), dashboard
   dark/light + mobile, history dark/light + mobile, ledger desktop/mobile + add
-  modal, setup, and admin overview/users/data/backups; the ambient particle layer
-  was reworked to explicit radial dots after Obscura tiled/mask artifacts.
+  modal, simplified item modal, setup, and admin overview/users/data/backups; the
+  ambient particle layer uses explicit radial dots to avoid Obscura tiling/mask
+  artifacts. Icon+label button widths (archive actions, ledger FAB) have explicit
+  minimums because Obscura under-measures intrinsic text widths.
