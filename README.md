@@ -12,6 +12,14 @@ accents, sky and tangerine highlights, and a warm-paper light theme.
   served live from disk — no bundler or build step
 - **Hosting:** `cloudflared` quick tunnel → public HTTPS URL on port 8000
 
+## Documentation
+
+- [docs/INDEX.md](docs/INDEX.md) — documentation map and quick orientation.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — backend, data model, API, frontend modules, caching, modal and reveal systems.
+- [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) — plain-language walkthrough plus a detailed v2.7 modal/scroll-reveal explainer.
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — build, run, data safety, test-copy workflow, conventions, deployment checklist.
+- [docs/STATE.md](docs/STATE.md) — dated verified deployment state, test results, and known limitations.
+
 ## Run locally
 
 ```bash
