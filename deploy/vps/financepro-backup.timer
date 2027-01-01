@@ -1,0 +1,12 @@
+[Unit]
+Description=Backup financepro state.json to GitHub every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+RandomizedDelaySec=60
+AccuracySec=1m
+Unit=financepro-backup.service
+
+[Install]
+WantedBy=timers.target

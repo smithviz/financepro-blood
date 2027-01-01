@@ -22,4 +22,8 @@ what is currently known to be live and tested.
   the SPA routes/assets.
 - **Live data rule:** never delete `data/`. Mutating tests must run against a copied
   test directory, not the live project root.
+- **Production:** Ubuntu VPS at `/opt/financepro` (`financepro.service`) behind nginx:
+  **https://financepro.20.217.26.145.sslip.io**; offsite backup of `data/state.json`
+  to private repo `smithviz/financepro-blood-backup` every 15 minutes. See
+  [../deploy/vps/README.md](../deploy/vps/README.md).
 - **Interface version:** Volt Ledger v2.7 (commit `38210d0`, 2027-01-01).

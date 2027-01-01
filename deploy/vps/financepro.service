@@ -1,0 +1,36 @@
+[Unit]
+Description=GMC FinancePro (Blood) web app
+Documentation=file:/opt/financepro/docs/DEVELOPMENT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=financepro
+Group=financepro
+WorkingDirectory=/opt/financepro
+ExecStart=/opt/financepro/financepro
+Restart=always
+RestartSec=3
+
+# Hardening: only data/ is writable; the app only needs to listen on
+# localhost:8000 behind nginx. UFW also blocks 8000 externally.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/financepro/data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=256M
+LimitNOFILE=4096
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=financepro
+
+[Install]
+WantedBy=multi-user.target

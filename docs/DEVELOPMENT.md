@@ -111,15 +111,15 @@ The reusable regression scripts live in the local temporary harness
 all assume the test server is on `http://127.0.0.1:8000` and Obscura CDP is on
 `ws://127.0.0.1:9333`.
 
-| Script | Scope |
-| --- | --- |
-| `api-full.py` | API regression (`136` checks): auth, roles, workspace, ledger, snapshots, history, admin, backups, config, activity, validation. |
-| `ui-verify.cjs` | Browser UI flows (`72` checks): login/setup/access, admin tabs/actions, dashboard, overrides, archive, ledger, routes. |
-| `ledger-balance-ui.cjs` | Ledger/dashboard reconciliation round trips (`17` checks). |
-| `mobile-check.cjs` | Mobile layout and overflow (`28` checks at 390×844). |
-| `v26-admin-mobile.cjs` | Admin mobile tabs/forms/search/focus and ledger filter (`11` checks). |
-| `v26-focus-during-load.cjs` | Focus retention during repaint/typing (`6` checks). |
-| `public-check.cjs` | Public tunnel smoke flow (`7` checks). |
+| Script                      | Scope                                                                                                                            |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `api-full.py`               | API regression (`136` checks): auth, roles, workspace, ledger, snapshots, history, admin, backups, config, activity, validation. |
+| `ui-verify.cjs`             | Browser UI flows (`72` checks): login/setup/access, admin tabs/actions, dashboard, overrides, archive, ledger, routes.           |
+| `ledger-balance-ui.cjs`     | Ledger/dashboard reconciliation round trips (`17` checks).                                                                       |
+| `mobile-check.cjs`          | Mobile layout and overflow (`28` checks at 390×844).                                                                             |
+| `v26-admin-mobile.cjs`      | Admin mobile tabs/forms/search/focus and ledger filter (`11` checks).                                                            |
+| `v26-focus-during-load.cjs` | Focus retention during repaint/typing (`6` checks).                                                                              |
+| `public-check.cjs`          | Public tunnel smoke flow (`7` checks).                                                                                           |
 
 The temporary scripts are disposable. The v2.7-specific verification script and reset
 helper were used during the v2.7 pass and removed during cleanup after the run; their
@@ -172,18 +172,33 @@ blood build --dev -o financepro
 - Keep API JSON field names and frontend aliases compatible (for example
   `dailyProfit` and `daily_profit` are both handled).
 
-## 8. Public tunnel
+## 8. Production VPS deployment
 
-```bash
-setsid nohup cloudflared tunnel --url http://127.0.0.1:8000 --no-autoupdate \
-  > /data/data/com.termux/files/usr/tmp/cloudflared.log 2>&1 &
-grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' \
-  /data/data/com.termux/files/usr/tmp/cloudflared.log | head -1
-```
+Production URL: **https://financepro.20.217.26.145.sslip.io**
 
-Quick-tunnel URLs expire with the process. When verifying public deployment:
+The app runs on the Ubuntu 24.04 VPS (`azureuser@20.217.26.145`) alongside the
+existing `gmc-app`/`gmc-monitor` services. Full layout, build and restore steps are
+in [deploy/vps/README.md](../deploy/vps/README.md).
 
-- use `GET` (some quick-tunnel edges reject `HEAD`);
+- App service: `financepro.service` (user `financepro`, `WorkingDirectory=/opt/financepro`,
+  binary `/opt/financepro/financepro`, data `/opt/financepro/data/`).
+- Reverse proxy: nginx site `financepro` for
+  `financepro.20.217.26.145.sslip.io` → `127.0.0.1:8000`, TLS from Let's Encrypt.
+  Port `8000` is not exposed externally.
+- Build with Blood v0.0.28 on the VPS (`~/.blood/bin/blood`,
+  `blood build --release -o financepro`; `clang` and `lld` installed via apt).
+- Offsite backup: `financepro-backup.timer` runs every 15 minutes; when
+  `/opt/financepro/data/state.json` changes, the script commits and pushes it to
+  the private repo `smithviz/financepro-blood-backup` (write deploy key restricted
+  to that repo). Never make that repo public: state contains password hashes.
+- Source: `deploy/vps/` in this repository holds the systemd units, backup script,
+  nginx vhost and backup-repo README.
+- Local Termux `cloudflared` quick tunnel is development-only now and is not the
+  production URL; its hostnames expire with the process.
+
+When verifying public deployment:
+
+- use `GET` (some proxies reject `HEAD`);
 - compare public asset bytes with local `curl` output using `cmp`;
 - never run mutating browser flows against the live public URL; use the test copy.
 
@@ -198,14 +213,18 @@ node --check web/assets/*.js  # or loop each file
 git diff --check
 ```
 
-For a UI deploy:
+For a production deploy:
 
 1. Verify on the test server copy; confirm live DB hash/counts unchanged.
-2. Restore/start live server from the project root and confirm local + public `200`.
-3. Confirm public assets match local files.
-4. Update `README.md` verification notes and `docs/STATE.md`.
-5. Commit and push `main` (credentials are stored locally; never inline tokens in
-   files).
+2. Commit and push `main`, then build on the VPS from a fresh clone of `main`
+   with Blood v0.0.28 (`blood check` + `blood build --release -o financepro`).
+3. Back up `/opt/financepro/data/state.json` to `/var/backups/financepro/` and
+   confirm the automatic GitHub backup is current.
+4. Stop `financepro.service`, install the new binary/web/docs/deploy files, start
+   the service and confirm `http://127.0.0.1:8000/` and the public URL return `200`.
+5. Confirm public assets match local files and the live DB SHA-256 is unchanged.
+6. Update `README.md` verification notes and `docs/STATE.md`.
+7. Push `main` (credentials are stored locally; never inline tokens in files).
 
 ```bash
 GH_TOKEN=$(cat ~/.config/opencode/secrets/github.token) \

@@ -10,7 +10,7 @@ accents, sky and tangerine highlights, and a warm-paper light theme.
 - **Frontend:** vanilla ES modules in `web/assets/` (`styles.css`, `core.js`,
   `views-auth.js`, `views-dashboard.js`, `views-ledger.js`, `views-admin.js`, `app.js`),
   served live from disk — no bundler or build step
-- **Hosting:** `cloudflared` quick tunnel → public HTTPS URL on port 8000
+- **Hosting:** Ubuntu VPS (`systemd` + `nginx` + Let's Encrypt) → **https://financepro.20.217.26.145.sslip.io**; automatic offsite backups of `data/state.json` to a private GitHub repo every 15 minutes
 
 ## Documentation
 
@@ -19,6 +19,7 @@ accents, sky and tangerine highlights, and a warm-paper light theme.
 - [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) — plain-language walkthrough plus a detailed v2.7 modal/scroll-reveal explainer.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — build, run, data safety, test-copy workflow, conventions, deployment checklist.
 - [docs/STATE.md](docs/STATE.md) — dated verified deployment state, test results, and known limitations.
+- [deploy/vps/README.md](deploy/vps/README.md) — production VPS layout, build/deploy commands, backup and restore runbook.
 
 ## Run locally
 
@@ -61,7 +62,29 @@ cp -p data/state.json "backups/state-before-reset-$(date +%Y%m%d-%H%M%S).json"
 mv data/state.json "backups/state-reset-$(date +%Y%m%d-%H%M%S).json"
 ```
 
-## Public link (quick tunnel)
+## Production deployment (VPS)
+
+**Live URL: https://financepro.20.217.26.145.sslip.io**
+
+The app runs 24/7 on the Ubuntu VPS (`azureuser@20.217.26.145`) as systemd service
+`financepro.service` (user `financepro`, app root `/opt/financepro`, port `8000`
+restricted to localhost). nginx terminates HTTPS with a Let's Encrypt certificate
+for `financepro.20.217.26.145.sslip.io` and proxies to `127.0.0.1:8000`. The
+existing `gmc-app`/`gmc-monitor` services and nginx site are separate and untouched.
+
+Offsite backups run every 15 minutes via `financepro-backup.timer`; when
+`/opt/financepro/data/state.json` changes, the backup script commits and pushes it
+to the private GitHub repository
+[smithviz/financepro-blood-backup](https://github.com/smithviz/financepro-blood-backup).
+Git history preserves every backed-up version.
+
+Deployment files and the build/restore runbook are in
+[deploy/vps/README.md](deploy/vps/README.md).
+
+### Local quick tunnel (development only)
+
+The old Termux/phone server and `cloudflared` quick tunnel were retired when the
+VPS deployment went live. For local development only:
 
 ```bash
 setsid nohup cloudflared tunnel --url http://127.0.0.1:8000 --no-autoupdate \
@@ -69,11 +92,7 @@ setsid nohup cloudflared tunnel --url http://127.0.0.1:8000 --no-autoupdate \
 grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /data/data/com.termux/files/usr/tmp/cloudflared.log | head -1
 ```
 
-Current public URL: **https://via-posing-acquire-roughly.trycloudflare.com**
-
-Quick-tunnel hostnames are ephemeral: if the `cloudflared` process exits, start a new
-tunnel and use the new URL. The server and tunnel PIDs are written to
-`/data/data/com.termux/files/usr/tmp/{financepro,cloudflared}.pid`.
+Quick-tunnel hostnames are ephemeral and are not the production URL.
 
 GitHub repository: **https://github.com/smithviz/financepro-blood**
 
