@@ -242,6 +242,10 @@ fn default_audit(user_id: u64) -> AuditData {
     }
 }
 
+fn empty_audit(user_id: u64) -> AuditData {
+    AuditData { user_id }
+}
+
 fn seed_state() -> AppState {
     let created = "2027-01-01T00:00:00Z".clone()
     let st = AppState {
@@ -342,7 +346,7 @@ fn find_audit_index(st: AppState, user_id: u64) -> Option<u64> {
 fn ensure_audit(mut st: AppState, user_id: u64) -> u64 {
     if find_audit_index(st, user_id) is .Some(i) { return i }
     let idx = st.audit.len()
-    st.audit.push(default_audit(user_id))
+    st.audit.push(empty_audit(user_id))
     idx
 }
 

@@ -35,7 +35,7 @@ setsid nohup cloudflared tunnel --url http://127.0.0.1:8000 --no-autoupdate \
 grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /data/data/com.termux/files/usr/tmp/cloudflared.log | head -1
 ```
 
-Current public URL: **https://tons-excellent-cuisine-looks.trycloudflare.com**
+Current public URL: **https://via-posing-acquire-roughly.trycloudflare.com**
 
 Quick-tunnel hostnames are ephemeral: if the `cloudflared` process exits, start a new
 tunnel and use the new URL. The server and tunnel PIDs are written to

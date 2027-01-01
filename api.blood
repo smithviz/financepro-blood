@@ -850,7 +850,9 @@ priv fn handle_api(mut st: AppState, rid: u32, p0: str, p1: str, p2: str, token:
         // replace audit
         let aidx = ensure_audit(mut st, uid)
         if doc.audit is .Some(a) {
-            st.audit[aidx] = a
+            let imported = a.clone()
+            imported.user_id = uid
+            st.audit[aidx] = imported
             recalc_audit(mut st.audit[aidx])
         }
         // replace snapshots
