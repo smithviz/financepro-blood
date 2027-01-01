@@ -1,8 +1,28 @@
 // GMC FinancePro — entity ledger detail
 import {
-  $, $$, h, esc, icon, api, S, storage, toast, openModal, confirmDialog,
-  MODULES, fmtMoney, fmtSigned, fmtDate, timeAgo, todayISO, normalizeItem, findItem,
-  downloadJson, bus, openContextMenu,
+  $,
+  $$,
+  h,
+  esc,
+  icon,
+  api,
+  S,
+  storage,
+  toast,
+  openModal,
+  confirmDialog,
+  MODULES,
+  fmtMoney,
+  fmtSigned,
+  fmtDate,
+  timeAgo,
+  todayISO,
+  normalizeItem,
+  findItem,
+  downloadJson,
+  bus,
+  openContextMenu,
+  fetchAudit,
 } from "./core.js";
 import {
   openItemEditor as openItemEditorShared,
@@ -26,11 +46,7 @@ function parseTxs(raw) {
   }));
 }
 function sortTxs(list) {
-  return list.slice().sort((a, b) => {
-    if (a.tx_date !== b.tx_date)
-      return String(a.tx_date).localeCompare(String(b.tx_date));
-    return (Number(a.id) || 0) - (Number(b.id) || 0);
-  });
+  return list.slice().sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
 }
 export function recalculateRunningTotals(list) {
   let running = 0;
@@ -108,6 +124,17 @@ export function renderLedger(main, ctx = {}) {
     storage.set("cached_entities", list);
     storage.set(txCacheKey(module, entityKey), txs);
     bus.emit("entities");
+  }
+
+  async function refreshAuditItem() {
+    const res = await fetchAudit();
+    if (res && res.ok) {
+      const fresh = findItem(module, entityKey);
+      if (fresh) {
+        item = fresh;
+        itemNorm = normalizeItem(fresh);
+      }
+    }
   }
 
   async function loadLedger(showLoading = false) {
@@ -226,7 +253,7 @@ export function renderLedger(main, ctx = {}) {
         <label for="tx-desc">Description</label>
         <input class="input" id="tx-desc" maxlength="160" placeholder="e.g. Restock from Lumina" value="${esc(form.description || "")}" />
       </div>
-      <p class="tiny faint">Use a negative amount for money out. Running totals recalculate in date order.</p>
+      <p class="tiny faint">Use a negative amount for money out. Running totals follow the order entries were added.</p>
     </form>`);
     const ctrl = openModal({
       title: "Add Transaction",
@@ -268,7 +295,11 @@ export function renderLedger(main, ctx = {}) {
       }
       const res = await api(
         `/api/ledger/${encodeURIComponent(module)}/${encodeURIComponent(entityKey)}/`,
-        { method: "POST", body: { amount, description, tx_date }, silent: true },
+        {
+          method: "POST",
+          body: { amount, description, tx_date },
+          silent: true,
+        },
       );
       busy = false;
       if (btn) btn.disabled = false;
@@ -303,6 +334,7 @@ export function renderLedger(main, ctx = {}) {
         };
       }
       recalcAndCache();
+      await refreshAuditItem();
       form = { tx_date: todayISO(), description: "", amount: "" };
       ctrl.close();
       toast.success(
@@ -349,6 +381,7 @@ export function renderLedger(main, ctx = {}) {
     }
     txs = txs.filter((t) => t.id !== tx.id);
     recalcAndCache();
+    await refreshAuditItem();
     toast.success("Transaction deleted", "Totals recalculated.");
     paint();
   }
@@ -374,6 +407,7 @@ export function renderLedger(main, ctx = {}) {
     }
     txs = [];
     recalcAndCache();
+    await refreshAuditItem();
     toast.success("Ledger cleared", "All transactions removed.");
     paint();
   }
@@ -456,6 +490,7 @@ export function renderLedger(main, ctx = {}) {
         };
       }
       recalcAndCache();
+      await refreshAuditItem();
       ctrl.close();
       toast.success("Transaction updated", "Running totals recalculated.");
       paint();
@@ -536,7 +571,7 @@ export function renderLedger(main, ctx = {}) {
           <div class="fp-lpanel-head">
             <div>
               <div class="fp-lpanel-title">${icon("layers", "sm")} Transactions <span class="fp-lpanel-count">${txCount}</span></div>
-              <div class="fp-lpanel-sub">Running totals recalculate in date order${offline ? " · showing cached entries" : ""}.</div>
+              <div class="fp-lpanel-sub">Running totals follow the order entries were added${offline ? " · showing cached entries" : ""}.</div>
             </div>
             <input class="input fp-lfilter" id="tx-filter" placeholder="Filter description or date…" value="${esc(filter)}" aria-label="Filter transactions" />
           </div>
@@ -549,7 +584,10 @@ export function renderLedger(main, ctx = {}) {
               <div class="tx-list">
                 ${list
                   .map(
-                    (t, i) => `<div class="tx-row" data-tx="${t.id}" style="--i:${i}">
+                    (
+                      t,
+                      i,
+                    ) => `<div class="tx-row" data-tx="${t.id}" style="--i:${i}">
                   <div class="tx-date">${esc(t.tx_date || "—")}</div>
                   <div class="tx-desc">${esc(t.description || "—")}${t._local ? ` <span class="chip warn tiny">local</span>` : ""}</div>
                   <div class="tx-amount ${t.amount < 0 ? "neg" : "pos"}">${fmtSigned(t.amount)}</div>
@@ -630,7 +668,7 @@ export function renderLedger(main, ctx = {}) {
         openItemEditorShared(module, item, async (updated) => {
           item = updated;
           itemNorm = normalizeItem(updated);
-          paint();
+          await loadLedger(false);
           bus.emit("data-changed");
         });
       }),

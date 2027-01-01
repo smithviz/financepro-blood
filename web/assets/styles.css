@@ -2831,25 +2831,101 @@ body {
   inset: 0;
   opacity: 0.6;
   background-image:
-    radial-gradient(1.4px 1.4px at 8% 14%, rgba(255, 255, 255, 0.55), transparent 100%),
-    radial-gradient(1.2px 1.2px at 23% 32%, rgba(180, 166, 255, 0.5), transparent 100%),
-    radial-gradient(1.6px 1.6px at 38% 9%, rgba(255, 255, 255, 0.4), transparent 100%),
-    radial-gradient(1.2px 1.2px at 52% 24%, rgba(140, 240, 225, 0.5), transparent 100%),
-    radial-gradient(1.5px 1.5px at 67% 13%, rgba(255, 255, 255, 0.5), transparent 100%),
-    radial-gradient(1.1px 1.1px at 81% 29%, rgba(190, 176, 255, 0.5), transparent 100%),
-    radial-gradient(1.6px 1.6px at 93% 8%, rgba(255, 255, 255, 0.38), transparent 100%),
-    radial-gradient(1.2px 1.2px at 15% 58%, rgba(140, 240, 225, 0.4), transparent 100%),
-    radial-gradient(1.5px 1.5px at 32% 71%, rgba(255, 255, 255, 0.36), transparent 100%),
-    radial-gradient(1.2px 1.2px at 48% 52%, rgba(190, 176, 255, 0.42), transparent 100%),
-    radial-gradient(1.6px 1.6px at 63% 68%, rgba(255, 255, 255, 0.34), transparent 100%),
-    radial-gradient(1.2px 1.2px at 77% 49%, rgba(140, 240, 225, 0.42), transparent 100%),
-    radial-gradient(1.5px 1.5px at 89% 66%, rgba(255, 255, 255, 0.36), transparent 100%),
-    radial-gradient(1.2px 1.2px at 6% 86%, rgba(190, 176, 255, 0.34), transparent 100%),
-    radial-gradient(1.5px 1.5px at 27% 93%, rgba(255, 255, 255, 0.32), transparent 100%),
-    radial-gradient(1.2px 1.2px at 44% 81%, rgba(140, 240, 225, 0.36), transparent 100%),
-    radial-gradient(1.5px 1.5px at 59% 92%, rgba(255, 255, 255, 0.32), transparent 100%),
-    radial-gradient(1.2px 1.2px at 74% 84%, rgba(190, 176, 255, 0.36), transparent 100%),
-    radial-gradient(1.5px 1.5px at 96% 91%, rgba(255, 255, 255, 0.3), transparent 100%);
+    radial-gradient(
+      1.4px 1.4px at 8% 14%,
+      rgba(255, 255, 255, 0.55),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.2px 1.2px at 23% 32%,
+      rgba(180, 166, 255, 0.5),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.6px 1.6px at 38% 9%,
+      rgba(255, 255, 255, 0.4),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.2px 1.2px at 52% 24%,
+      rgba(140, 240, 225, 0.5),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 67% 13%,
+      rgba(255, 255, 255, 0.5),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.1px 1.1px at 81% 29%,
+      rgba(190, 176, 255, 0.5),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.6px 1.6px at 93% 8%,
+      rgba(255, 255, 255, 0.38),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.2px 1.2px at 15% 58%,
+      rgba(140, 240, 225, 0.4),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 32% 71%,
+      rgba(255, 255, 255, 0.36),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.2px 1.2px at 48% 52%,
+      rgba(190, 176, 255, 0.42),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.6px 1.6px at 63% 68%,
+      rgba(255, 255, 255, 0.34),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.2px 1.2px at 77% 49%,
+      rgba(140, 240, 225, 0.42),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 89% 66%,
+      rgba(255, 255, 255, 0.36),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.2px 1.2px at 6% 86%,
+      rgba(190, 176, 255, 0.34),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 27% 93%,
+      rgba(255, 255, 255, 0.32),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.2px 1.2px at 44% 81%,
+      rgba(140, 240, 225, 0.36),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 59% 92%,
+      rgba(255, 255, 255, 0.32),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.2px 1.2px at 74% 84%,
+      rgba(190, 176, 255, 0.36),
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 96% 91%,
+      rgba(255, 255, 255, 0.3),
+      transparent 100%
+    );
   animation: fpTwinkle 7s ease-in-out infinite alternate;
 }
 [data-theme="light"] .ambient-particles {
@@ -5997,7 +6073,6 @@ body {
   }
 }
 
-
 /* ── ledger route: original full-screen sub-view ─────────────────────────── */
 .fp-shell[data-route="ledger"] {
   padding-top: 20px;
@@ -8906,5 +8981,538 @@ body {
   .fp-archive .fp-save-btn span,
   .fp-empty-card .fp-save-btn span {
     display: inline !important;
+  }
+}
+
+/* ── v2.3 living motion layer ───────────────────────────────────────────── */
+@keyframes voltBeamSweep {
+  0% {
+    transform: translate3d(-30vw, 0, 0) rotate(16deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.75;
+  }
+  82% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(135vw, 0, 0) rotate(16deg);
+    opacity: 0;
+  }
+}
+@keyframes voltGlowDriftA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(-26px, 20px, 0) scale(1.2);
+    opacity: 1;
+  }
+}
+@keyframes voltGlowDriftB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.08);
+    opacity: 0.68;
+  }
+  50% {
+    transform: translate3d(30px, -18px, 0) scale(0.94);
+    opacity: 1;
+  }
+}
+@keyframes voltAmountGlow {
+  0%,
+  100% {
+    text-shadow:
+      0 12px 40px rgba(0, 0, 0, 0.4),
+      0 0 0 rgba(214, 255, 92, 0);
+  }
+  50% {
+    text-shadow:
+      0 12px 38px rgba(0, 0, 0, 0.34),
+      0 0 26px rgba(214, 255, 92, 0.24);
+  }
+}
+@keyframes voltSegShimmer {
+  0%,
+  100% {
+    filter: brightness(1);
+    opacity: 0.9;
+  }
+  50% {
+    filter: brightness(1.32);
+    opacity: 1;
+  }
+}
+@keyframes voltHeroBreath {
+  0%,
+  100% {
+    box-shadow:
+      0 26px 64px rgba(0, 0, 0, 0.42),
+      0 1px 0 rgba(255, 255, 255, 0.07) inset;
+  }
+  50% {
+    box-shadow:
+      0 30px 76px rgba(0, 0, 0, 0.48),
+      0 0 0 1px rgba(214, 255, 92, 0.14),
+      0 1px 0 rgba(255, 255, 255, 0.09) inset;
+  }
+}
+@keyframes voltCardSheen {
+  0%,
+  62% {
+    transform: skewX(-18deg) translateX(-190%);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.55;
+  }
+  88% {
+    transform: skewX(-18deg) translateX(420%);
+    opacity: 0;
+  }
+  100% {
+    transform: skewX(-18deg) translateX(420%);
+    opacity: 0;
+  }
+}
+@keyframes voltPanelGlow {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translate3d(-8px, -6px, 0) scale(0.96);
+  }
+  50% {
+    opacity: 0.8;
+    transform: translate3d(8px, 4px, 0) scale(1.08);
+  }
+}
+@keyframes voltAccentBreathe {
+  0%,
+  100% {
+    opacity: 0.72;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.28);
+  }
+}
+@keyframes voltAvatarPulse {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.14);
+  }
+}
+@keyframes voltTabGlow {
+  0%,
+  100% {
+    box-shadow:
+      0 10px 24px rgba(168, 205, 40, 0.28),
+      0 1px 0 rgba(255, 255, 255, 0.45) inset;
+  }
+  50% {
+    box-shadow:
+      0 14px 30px rgba(168, 205, 40, 0.46),
+      0 0 0 1px rgba(214, 255, 92, 0.28),
+      0 1px 0 rgba(255, 255, 255, 0.5) inset;
+  }
+}
+@keyframes voltFabRing {
+  0% {
+    box-shadow:
+      0 16px 38px rgba(168, 205, 40, 0.32),
+      0 1px 0 rgba(255, 255, 255, 0.5) inset,
+      0 0 0 0 rgba(214, 255, 92, 0.45);
+  }
+  70% {
+    box-shadow:
+      0 16px 38px rgba(168, 205, 40, 0.32),
+      0 1px 0 rgba(255, 255, 255, 0.5) inset,
+      0 0 0 16px rgba(214, 255, 92, 0);
+  }
+  100% {
+    box-shadow:
+      0 16px 38px rgba(168, 205, 40, 0.32),
+      0 1px 0 rgba(255, 255, 255, 0.5) inset,
+      0 0 0 0 rgba(214, 255, 92, 0);
+  }
+}
+@keyframes voltBrandGlow {
+  0%,
+  100% {
+    box-shadow:
+      0 9px 22px rgba(168, 205, 40, 0.26),
+      0 1px 0 rgba(255, 255, 255, 0.5) inset;
+  }
+  50% {
+    box-shadow:
+      0 13px 30px rgba(168, 205, 40, 0.44),
+      0 0 0 4px rgba(214, 255, 92, 0.12),
+      0 1px 0 rgba(255, 255, 255, 0.55) inset;
+  }
+}
+@keyframes voltChipPulse {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.18);
+  }
+}
+@keyframes voltModalRise {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.955);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes voltRowGlow {
+  0%,
+  100% {
+    border-color: var(--border);
+  }
+  50% {
+    border-color: rgba(214, 255, 92, 0.22);
+  }
+}
+
+/* ambient living background */
+.ambient-particles {
+  animation: fpParticles 28s linear infinite;
+}
+.ambient-beam {
+  display: block;
+  position: absolute;
+  top: -50%;
+  left: 0;
+  width: 42vw;
+  min-width: 320px;
+  height: 200vh;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(214, 255, 92, 0.05) 34%,
+    rgba(98, 201, 255, 0.055) 62%,
+    transparent
+  );
+  transform: translate3d(-30vw, 0, 0) rotate(16deg);
+  animation: voltBeamSweep 21s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+[data-theme="light"] .ambient-beam {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(163, 201, 40, 0.07) 34%,
+    rgba(74, 175, 232, 0.07) 62%,
+    transparent
+  );
+}
+.blob-a {
+  animation-duration: 21s;
+}
+.blob-b {
+  animation-duration: 27s;
+}
+.blob-c {
+  animation-duration: 33s;
+}
+
+/* hero + ledger hero */
+.fp-hero {
+  animation:
+    fpHeroIn 0.68s cubic-bezier(0.16, 1, 0.3, 1) both,
+    voltHeroBreath 6.4s ease-in-out 0.9s infinite;
+}
+[data-theme="light"] .fp-hero {
+  animation:
+    fpHeroIn 0.68s cubic-bezier(0.16, 1, 0.3, 1) both,
+    voltHeroBreath 6.4s ease-in-out 0.9s infinite;
+}
+.fp-lhero {
+  animation:
+    fpHeroIn 0.62s cubic-bezier(0.16, 1, 0.3, 1) both,
+    voltHeroBreath 7s ease-in-out 1s infinite;
+}
+.fp-hero-glow-a {
+  animation: voltGlowDriftA 9.5s ease-in-out infinite;
+}
+.fp-hero-glow-b {
+  animation: voltGlowDriftB 12.5s ease-in-out infinite;
+}
+.fp-lhero-glow {
+  animation: voltGlowDriftA 10.5s ease-in-out infinite;
+}
+.fp-hero-amount,
+.fp-lhero-amount {
+  animation: voltAmountGlow 4.6s ease-in-out infinite;
+}
+.fp-dist-seg {
+  animation: voltSegShimmer 3.8s ease-in-out infinite;
+}
+.fp-dist-seg.seg-2 {
+  animation-delay: -1.3s;
+}
+.fp-dist-seg.seg-3 {
+  animation-delay: -2.6s;
+}
+.fp-hero-active-dot {
+  animation: fpPulseDot 1.9s ease-in-out infinite;
+}
+.fp-hero-sheen {
+  animation: fpHeroSheen 5.6s 1s ease-in-out infinite;
+}
+.fp-legend-dot {
+  animation: voltChipPulse 3.2s ease-in-out infinite;
+}
+.fp-legend-row:nth-child(2) .fp-legend-dot {
+  animation-delay: -1.1s;
+}
+.fp-legend-row:nth-child(3) .fp-legend-dot {
+  animation-delay: -2.2s;
+}
+
+/* KPI tiles */
+.fp-kpi {
+  position: relative;
+  overflow: hidden;
+}
+.fp-kpi::after {
+  content: "";
+  position: absolute;
+  right: -30px;
+  top: -36px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(214, 255, 92, 0.2), transparent 68%);
+  opacity: 0.55;
+  animation: voltPanelGlow 7s ease-in-out infinite;
+}
+.fp-kpi-prev::after {
+  background: radial-gradient(circle, rgba(98, 201, 255, 0.2), transparent 68%);
+}
+.fp-kpi-month::after {
+  background: radial-gradient(circle, rgba(255, 130, 86, 0.2), transparent 68%);
+}
+.fp-kpi-day::after {
+  background: radial-gradient(circle, rgba(99, 230, 173, 0.2), transparent 68%);
+}
+.fp-kpi:nth-child(2)::after {
+  animation-delay: -1.8s;
+}
+.fp-kpi:nth-child(3)::after {
+  animation-delay: -3.6s;
+}
+.fp-kpi:nth-child(4)::after {
+  animation-delay: -5.4s;
+}
+.fp-kpi-ico {
+  animation: voltChipPulse 4.2s ease-in-out infinite;
+}
+
+/* cards + add tile */
+.fp-card::after,
+.fp-add::after {
+  content: "";
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: 0;
+  width: 42%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    rgba(255, 255, 255, 0.09),
+    transparent
+  );
+  transform: skewX(-18deg) translateX(-190%);
+  animation: voltCardSheen 6.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.4s + 1s);
+}
+.fp-add::after {
+  animation-delay: 2.2s;
+}
+[data-theme="light"] .fp-card::after,
+[data-theme="light"] .fp-add::after {
+  background: linear-gradient(
+    100deg,
+    transparent,
+    rgba(255, 255, 255, 0.65),
+    transparent
+  );
+}
+.fp-card-accent {
+  animation: voltAccentBreathe 4s ease-in-out infinite;
+}
+.fp-card-avatar {
+  animation: voltAvatarPulse 5.2s ease-in-out infinite;
+}
+.fp-card:nth-child(2n) .fp-card-avatar {
+  animation-delay: -1.6s;
+}
+.fp-card:nth-child(3n) .fp-card-avatar {
+  animation-delay: -3s;
+}
+.fp-add-ico {
+  animation: voltChipPulse 3.4s ease-in-out infinite;
+}
+
+/* archive, ledger, tabbar, header, fab */
+.fp-archive-row {
+  animation: fpCardIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 40ms + 40ms);
+}
+.fp-lpanel {
+  position: relative;
+  overflow: hidden;
+}
+.fp-lpanel::after {
+  content: "";
+  position: absolute;
+  right: -70px;
+  top: -80px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(214, 255, 92, 0.08),
+    transparent 68%
+  );
+  animation: voltPanelGlow 9s ease-in-out infinite;
+}
+.fp-lpanel:nth-of-type(2)::after {
+  animation-delay: -3s;
+}
+.fp-lpanel .tx-row {
+  position: relative;
+  overflow: hidden;
+}
+.fp-lpanel .tx-row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(var(--v-lime), var(--v-sky));
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.fp-lpanel .tx-row:hover::after {
+  opacity: 1;
+}
+.fp-lpanel-count {
+  animation: voltChipPulse 3.6s ease-in-out infinite;
+}
+.fp-lchip {
+  animation: voltChipPulse 5s ease-in-out infinite;
+}
+.fp-lchip:nth-child(2) {
+  animation-delay: -1.4s;
+}
+.fp-lchip:nth-child(3) {
+  animation-delay: -2.8s;
+}
+.fp-tab-item.active {
+  animation: voltTabGlow 3.8s ease-in-out infinite;
+}
+.fp-tab-item.active .fp-tab-ico .icon {
+  animation:
+    fpTabPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1),
+    voltChipPulse 3.4s 0.5s ease-in-out infinite;
+}
+.fp-brand-orb {
+  animation: voltBrandGlow 4.6s ease-in-out infinite;
+}
+.fp-brand-orb:hover {
+  animation-play-state: paused;
+}
+.fp-net.online .fp-net-dot.pulse {
+  animation: fpPulseDot 1.7s ease-in-out infinite;
+}
+.fp-fab {
+  animation:
+    fpFabIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both,
+    voltFabRing 3.2s 0.8s ease-out infinite;
+}
+.fp-fab:hover,
+.fp-fab:active {
+  animation-play-state: paused, paused;
+}
+.modal {
+  animation: voltModalRise 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+[data-theme="light"] .fp-lpanel::after {
+  background: radial-gradient(
+    circle,
+    rgba(163, 201, 40, 0.12),
+    transparent 68%
+  );
+}
+
+@media (max-width: 680px) {
+  .ambient-beam {
+    width: 60vw;
+  }
+  .fp-hero {
+    animation: fpHeroIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .fp-card::after,
+  .fp-add::after {
+    animation-duration: 7.2s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-beam,
+  .ambient-particles,
+  .blob,
+  .fp-hero,
+  .fp-lhero,
+  .fp-hero-glow-a,
+  .fp-hero-glow-b,
+  .fp-lhero-glow,
+  .fp-hero-amount,
+  .fp-lhero-amount,
+  .fp-dist-seg,
+  .fp-hero-active-dot,
+  .fp-hero-sheen,
+  .fp-legend-dot,
+  .fp-kpi::after,
+  .fp-kpi-ico,
+  .fp-card::after,
+  .fp-add::after,
+  .fp-card-accent,
+  .fp-card-avatar,
+  .fp-add-ico,
+  .fp-archive-row,
+  .fp-lpanel::after,
+  .fp-lpanel-count,
+  .fp-lchip,
+  .fp-tab-item.active,
+  .fp-tab-item.active .fp-tab-ico .icon,
+  .fp-brand-orb,
+  .fp-net.online .fp-net-dot.pulse,
+  .fp-fab,
+  .modal {
+    animation: none !important;
   }
 }

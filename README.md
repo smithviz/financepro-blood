@@ -83,8 +83,12 @@ history) belongs to the normal users (`amina` and `staff`).
 - **Entity ledgers:** full-screen `/:module/:id` sub-view (header and tabbar hidden)
   with a Volt balance hero, balance card, filter box, transaction rows with edit/
   delete, a labeled lime **Add transaction** pill that opens the new-entry modal
-  (date, description, amount), delete-all, and CSV/JSON export; running totals
-  recalculate in date order on load.
+  (date, description, amount), delete-all, and CSV/JSON export; transactions stay
+  in entry order (`id` ascending, first entered first) and running totals follow
+  that order. Ledger totals and dashboard item amounts stay reconciled in both
+  directions: adding/editing/deleting/clearing transactions updates the dashboard
+  item amount, and editing an item amount (or adding an item with a non-zero
+  amount) appends an opening/adjustment ledger transaction for the difference.
 - **Archive & history (`?tab=history`):** combined archive list of snapshots and
   history entries, save snapshot / save history modals, inspect/restore/delete via
   row menu, offline queue fallback for history saves, and server cache refresh.
@@ -97,11 +101,14 @@ history) belongs to the normal users (`amina` and `staff`).
   snapshots, history and ledger pages in `localStorage`, pending history sync queue
   replayed on reconnect.
 - **Motion & visual layer (Volt Ledger v2):** explicit radial star field and
-  drifting glow blobs on a warm-obsidian canvas, acid-lime primary controls, hero
-  sheen and animated distribution bar, KPI tiles with per-card accent rails,
-  staggered card/legend/tab entrances, count-up numbers, button ripples, hover
-  lifts, animated modal/context-menu/toast transitions, floating glass tabbar, and
-  a `prefers-reduced-motion` fallback. The warm-paper light theme is fully
+  drifting glow blobs and a sweeping light beam on a warm-obsidian canvas,
+  acid-lime primary controls, breathing hero glow and sheen, animated distribution
+  bar with matching three-account legend (lime POS, sky Bashi, orange People),
+  KPI tiles with pulsing accent glows, staggered card/legend/tab entrances with
+  periodic card sheen sweeps, floating ledger glows and row accents, pulsing FAB
+  ring and tabbar glow, count-up numbers, button ripples, hover lifts, animated
+  modal/context-menu/toast transitions, floating glass tabbar, and a
+  `prefers-reduced-motion` fallback. The warm-paper light theme is fully
   supported.
 
 ## API surface
@@ -125,15 +132,20 @@ Admin: `/api/admin/overview/`, `users/`, `user/{id}/data/`, `user/{id}/snapshots
 ## Verification notes
 
 - `blood check` passes; `blood build --dev -o financepro` succeeds.
-- API regression (`api-full.py`) passed **122/122** on a clean seed.
-- Obscura browser regression on the Volt shell (`ui-verify.cjs`) passed **67/67**:
+- API regression (`api-full.py`) passed **136/136** on a clean seed, including
+  insertion-order ledger listing, audit/ledger reconciliation in both directions
+  (transaction add/edit/delete/delete-all and item amount edits), opening and
+  balance-adjustment transactions, and the aligned seed (8 entities, 13
+  transactions).
+- Obscura browser regression on the Volt shell (`ui-verify.cjs`) passed **72/72**:
   login/setup/quick-access flows, admin management-only menu + account modal,
   admin route guards, all 7 admin tabs, user/snapshot/data/backup rules, Starting
   Balance password gate (wrong password denied, right password unlocks, second
   double-click applies override), Previous Total override, persistence across
-  reload, Daily Profit recalculation, all dashboard tabs, archive row save/actions,
-  ledger navigation + add-transaction modal, `/setup` route, zero console/page
-  errors.
+  reload, Daily Profit recalculation, hero legend mapping + distribution segment
+  order, all dashboard tabs, archive row save/actions, ledger navigation +
+  insertion-order rows + add-transaction modal syncing the dashboard card/total,
+  `/setup` route, zero console/page errors.
 - Mobile regression (`mobile-check.cjs`, 390×844) passed **28/28**: no horizontal
   overflow on login, admin tabs, dashboard tabs, history archive and ledger; tabbar
   and FAB visible; header/tabbar hidden on ledger; admin logout returns to login.

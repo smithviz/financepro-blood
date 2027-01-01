@@ -348,7 +348,6 @@ export function openItemEditor(module, item = null, onDone) {
       isNew ? "Item added" : "Item updated",
       `${updated.name} · ${fmtMoney(updated.amount)}`,
     );
-    if (onDone) onDone(updated);
     bus.emit("audit-dirty");
     const res = await saveAuditNow();
     if (res.ok) {
@@ -359,6 +358,7 @@ export function openItemEditor(module, item = null, onDone) {
         "Server unreachable. Your change is cached and will sync on next save.",
       );
     }
+    if (onDone) onDone(updated);
   }
   $("#item-save", ctrl.footer).addEventListener("click", save);
   body.addEventListener("keydown", (e) => {
@@ -781,8 +781,8 @@ export function renderDashboard(main, ctx = {}) {
         <div class="fp-hero-amount" data-count-key="total" data-count="${m.current}" data-count-mode="money">${fmtMoney(m.current)}</div>
         <div class="fp-hero-dist" aria-hidden="true">
           <span class="fp-dist-seg seg-1" style="--w:${p1.toFixed(2)}%"></span>
-          <span class="fp-dist-seg seg-2" style="--w:${p3.toFixed(2)}%"></span>
-          <span class="fp-dist-seg seg-3" style="--w:${p2.toFixed(2)}%"></span>
+          <span class="fp-dist-seg seg-2" style="--w:${p2.toFixed(2)}%"></span>
+          <span class="fp-dist-seg seg-3" style="--w:${p3.toFixed(2)}%"></span>
         </div>
         <div class="fp-hero-caption">DISTRIBUTION ACROSS 3 ACCOUNTS</div>
       </div>
