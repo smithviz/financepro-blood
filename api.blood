@@ -1,0 +1,1201 @@
+namespace financepro
+
+// ───────────────────────────── json serializers ─────────────────────────────
+
+priv fn raw_or_empty(s: str) -> str {
+    if s.len == 0 { "{}".clone() } else { s.clone() }
+}
+
+priv fn fmt2(v: f64) -> str {
+    // Compact number text; std.text.show gives a valid JSON number.
+    std.text.show(v)
+}
+
+priv fn snapshot_json(s: Snapshot) -> str {
+    "{\"id\":${s.id},\"user_id\":${s.user_id},\"data\":${raw_or_empty(s.data)},\"current_total\":${fmt2(s.current_total)},\"note\":${jq(s.note)},\"created_at\":${jq(s.created_at)}}"
+}
+
+priv fn history_json(h: HistoryEntry) -> str {
+    "{\"id\":${h.id},\"user_id\":${h.user_id},\"data\":${raw_or_empty(h.data)},\"ledger\":${raw_or_empty(h.ledger)},\"grand_total\":${fmt2(h.grand_total)},\"dailyProfit\":${fmt2(h.daily_profit)},\"daily_profit\":${fmt2(h.daily_profit)},\"created_at\":${jq(h.created_at)}}"
+}
+
+priv fn backup_json(b: Backup) -> str {
+    "{\"id\":${b.id},\"user_id\":${b.user_id},\"backup_type\":${jq(b.backup_type)},\"data\":${raw_or_empty(b.data)},\"current_total\":${fmt2(b.current_total)},\"created_at\":${jq(b.created_at)}}"
+}
+
+priv fn entity_json(e: LedgerEntity) -> str {
+    "{\"module\":${jq(e.module)},\"entity_key\":${jq(e.entity_key)},\"total\":${fmt2(e.total)},\"tx_count\":${e.tx_count},\"updated_at\":${jq(e.updated_at)}}"
+}
+
+priv fn tx_json(t: LedgerTx) -> str {
+    "{\"id\":${t.id},\"user_id\":${t.user_id},\"module\":${jq(t.module)},\"entity_key\":${jq(t.entity_key)},\"tx_date\":${jq(t.tx_date)},\"date\":${jq(t.tx_date)},\"description\":${jq(t.description)},\"amount\":${fmt2(t.amount)},\"running_total\":${fmt2(t.running_total)},\"created_at\":${jq(t.created_at)}}"
+}
+
+priv fn config_row_json(c: ConfigRow) -> str {
+    "{\"key\":${jq(c.key)},\"label\":${jq(c.label)},\"formula\":${jq(c.formula)}}"
+}
+
+priv fn config_all_json(st: AppState) -> str {
+    let out: str = std.text.with_capacity(256)
+    out.push("[")
+    let i: u64 = 0
+    while i < st.config.len() {
+        if i > 0 { out.push(",") }
+        out.push(config_row_json(st.config[i].clone()))
+        i += 1
+    }
+    out.push("]")
+    out
+}
+
+priv fn admin_user_json(st: AppState, u: User) -> str {
+    let snap_count: u64 = 0
+    for s in st.snapshots { if s.user_id == u.id { snap_count += 1 } }
+    let hist_count: u64 = 0
+    for h in st.history { if h.user_id == u.id { hist_count += 1 } }
+    let total: f64 = 0.0
+    for a in st.audit { if a.user_id == u.id { total = a.current_total } }
+    "{\"id\":${u.id},\"username\":${jq(u.username)},\"user_type\":${jq(u.user_type)},\"is_active\":${bool_str(u.is_active)},\"access_code\":${jq(u.access_code)},\"created_at\":${jq(u.created_at)},\"last_login\":${jq(u.last_login)},\"snapshot_count\":${snap_count},\"history_count\":${hist_count},\"current_total\":${fmt2(total)}}"
+}
+
+priv fn snapshots_json_for(st: AppState, user_id: u64) -> str {
+    let out: str = std.text.with_capacity(512)
+    out.push("[")
+    let first: bool = true
+    let i: u64 = st.snapshots.len()
+    while i > 0 {
+        i -= 1
+        let s = st.snapshots[i].clone()
+        if s.user_id == user_id {
+            if !first { out.push(",") }
+            first = false
+            out.push(snapshot_json(s))
+        }
+    }
+    out.push("]")
+    out
+}
+
+priv fn snapshots_json_all(st: AppState) -> str {
+    let out: str = std.text.with_capacity(512)
+    out.push("[")
+    let first: bool = true
+    let i: u64 = st.snapshots.len()
+    while i > 0 {
+        i -= 1
+        let s = st.snapshots[i].clone()
+        if !first { out.push(",") }
+        first = false
+        let uname: str = ""
+        if find_user_index(st, s.user_id) is .Some(ui) { uname = st.users[ui].username.clone() }
+        out.push("{\"id\":${s.id},\"user_id\":${s.user_id},\"username\":${jq(uname)},\"data\":${raw_or_empty(s.data)},\"current_total\":${fmt2(s.current_total)},\"note\":${jq(s.note)},\"created_at\":${jq(s.created_at)}}")
+    }
+    out.push("]")
+    out
+}
+
+priv fn history_json_for(st: AppState, user_id: u64) -> str {
+    let out: str = std.text.with_capacity(512)
+    out.push("[")
+    let first: bool = true
+    let i: u64 = st.history.len()
+    while i > 0 {
+        i -= 1
+        let h = st.history[i].clone()
+        if h.user_id == user_id {
+            if !first { out.push(",") }
+            first = false
+            out.push(history_json(h))
+        }
+    }
+    out.push("]")
+    out
+}
+
+priv fn activity_json_all(st: AppState) -> str {
+    let out: str = std.text.with_capacity(512)
+    out.push("[")
+    let i: u64 = st.activity.len()
+    let count: u64 = 0
+    while i > 0 {
+        i -= 1
+        if count > 0 { out.push(",") }
+        count += 1
+        out.push(activity_json(st.activity[i].clone()))
+        if count >= 500 { break }
+    }
+    out.push("]")
+    out
+}
+
+priv fn backups_json_for(st: AppState, user_id: u64) -> str {
+    let out: str = std.text.with_capacity(512)
+    out.push("[")
+    let i: u64 = st.backups.len()
+    let count: u64 = 0
+    while i > 0 {
+        i -= 1
+        let b = st.backups[i].clone()
+        if b.user_id == user_id {
+            if count > 0 { out.push(",") }
+            count += 1
+            out.push(backup_json(b))
+            if count >= 10 { break }
+        }
+    }
+    out.push("]")
+    out
+}
+
+priv fn backups_json_all(st: AppState) -> str {
+    let out: str = std.text.with_capacity(512)
+    out.push("[")
+    let i: u64 = st.backups.len()
+    let count: u64 = 0
+    while i > 0 {
+        i -= 1
+        let b = st.backups[i].clone()
+        if count > 0 { out.push(",") }
+        count += 1
+        let uname: str = ""
+        if find_user_index(st, b.user_id) is .Some(ui) { uname = st.users[ui].username.clone() }
+        out.push("{\"id\":${b.id},\"user_id\":${b.user_id},\"username\":${jq(uname)},\"backup_type\":${jq(b.backup_type)},\"data\":${raw_or_empty(b.data)},\"current_total\":${fmt2(b.current_total)},\"created_at\":${jq(b.created_at)}}")
+        if count >= 100 { break }
+    }
+    out.push("]")
+    out
+}
+
+// ───────────────────────────── audit sums ─────────────────────────────
+
+priv fn sum_field(raw: str, field: str, fallback_field: str) -> f64 {
+    return try {
+        let total: f64 = 0.0
+        let c = std.json.Cursor.new(raw)
+        if c.kind()? is .Array {
+            let done: bool = false
+            while !done {
+                let Some(e) = c.next_elem()? else {
+                    done = true
+                    break
+                }
+                if e.opt_f64(field)? is .Some(v) {
+                    total += v
+                } else if fallback_field.len > 0 {
+                    if e.opt_f64(fallback_field)? is .Some(v) { total += v }
+                }
+            }
+        }
+        total
+    } catch {
+        std.json.Bad { .. } => 0.0
+    }
+}
+
+priv fn sum_amounts(raw: str) -> f64 {
+    return try {
+        let total: f64 = 0.0
+        let c = std.json.Cursor.new(raw)
+        if c.kind()? is .Array {
+            let done: bool = false
+            while !done {
+                let Some(e) = c.next_elem()? else {
+                    done = true
+                    break
+                }
+                if e.opt_f64("amount")? is .Some(v) {
+                    total += v
+                } else if e.opt_f64("value")? is .Some(v) {
+                    total += v
+                } else if e.opt_f64("total")? is .Some(v) {
+                    total += v
+                }
+            }
+        }
+        total
+    } catch {
+        std.json.Bad { .. } => 0.0
+    }
+}
+
+priv fn recalc_audit(mut a: AuditData) {
+    let ms = sum_amounts(a.mainshop)
+    let pp = sum_amounts(a.people)
+    let bs = sum_amounts(a.bashi)
+    a.liquidity = ms + bs - pp
+    a.current_total = a.liquidity
+    let pms = sum_field(a.mainshop, "previous_amount", "amount")
+    let ppp = sum_field(a.people, "previous_amount", "amount")
+    let pbs = sum_field(a.bashi, "previous_amount", "amount")
+    if !a.previous_override { a.previous_amount = pms + pbs - ppp }
+    let sms = sum_field(a.mainshop, "starting_balance", "previous_amount")
+    let spp = sum_field(a.people, "starting_balance", "previous_amount")
+    let sbs = sum_field(a.bashi, "starting_balance", "previous_amount")
+    if !a.starting_override { a.starting_balance = sms + sbs - spp }
+}
+
+priv fn total_from_audit_json(raw: str) -> f64 {
+    let ms: f64 = if jraw(raw, "mainshop") is .Some(v) { sum_amounts(v) } else { 0.0 }
+    let pp: f64 = if jraw(raw, "people") is .Some(v) { sum_amounts(v) } else { 0.0 }
+    let bs: f64 = if jraw(raw, "bashi") is .Some(v) { sum_amounts(v) } else { 0.0 }
+    ms + bs - pp
+}
+
+// ───────────────────────────── state helpers ─────────────────────────────
+
+priv fn find_entity_index(st: AppState, user_id: u64, module: str, entity_key: str) -> Option<u64> {
+    let i: u64 = 0
+    while i < st.entities.len() {
+        if st.entities[i].user_id == user_id && st.entities[i].module == module && st.entities[i].entity_key == entity_key {
+            return .Some(i)
+        }
+        i += 1
+    }
+    Option.None
+}
+
+priv fn ensure_entity(mut st: AppState, user_id: u64, module: str, entity_key: str) -> u64 needs { std.sys.Clock } {
+    if find_entity_index(st, user_id, module, entity_key) is .Some(i) { return i }
+    let idx = st.entities.len()
+    st.entities.push(LedgerEntity { user_id, module: module.clone(), entity_key: entity_key.clone(), total: 0.0, tx_count: 0, updated_at: now_iso() })
+    idx
+}
+
+priv fn find_tx_index(st: AppState, tx_id: u64) -> Option<u64> {
+    let i: u64 = 0
+    while i < st.transactions.len() {
+        if st.transactions[i].id == tx_id { return .Some(i) }
+        i += 1
+    }
+    Option.None
+}
+
+priv fn recalc_ledger(mut st: AppState, user_id: u64, module: str, entity_key: str) needs { std.sys.Clock } {
+    let matched: Vec<LedgerTx> = []
+    for t in st.transactions {
+        if t.user_id == user_id && t.module == module && t.entity_key == entity_key {
+            matched.push(t.clone())
+        }
+    }
+    // selection sort by tx_date, then id
+    let n = matched.len()
+    let i: u64 = 0
+    while i < n {
+        let best = i
+        let j = i + 1
+        while j < n {
+            let a = matched[j].clone()
+            let b = matched[best].clone()
+            if a.tx_date < b.tx_date || (a.tx_date == b.tx_date && a.id < b.id) { best = j }
+            j += 1
+        }
+        if best != i {
+            let tmp = matched[i].clone()
+            matched[i] = matched[best].clone()
+            matched[best] = tmp
+        }
+        i += 1
+    }
+    let running: f64 = 0.0
+    let k: u64 = 0
+    while k < n {
+        let tx = matched[k].clone()
+        running += tx.amount
+        if find_tx_index(st, tx.id) is .Some(ti) {
+            st.transactions[ti].running_total = running
+        }
+        k += 1
+    }
+    let ei = ensure_entity(mut st, user_id, module, entity_key)
+    st.entities[ei].total = running
+    st.entities[ei].tx_count = n
+    st.entities[ei].updated_at = now_iso()
+}
+
+priv fn remove_tx(mut st: AppState, index: u64) {
+    try {
+        let _ = st.transactions.remove(index)?
+    } catch {
+        std.NotFound { .. } => ()
+    }
+}
+
+priv fn parse_id_path(p: str) -> u64 {
+    parse_u64_str(p) ?? 0
+}
+
+priv fn user_for_token(st: AppState, token: str) -> Option<User> needs { std.sys.Clock } {
+    if token.len == 0 { return Option.None }
+    let Some(claims) = verify_token(token) else { return Option.None }
+    let Some(ui) = find_user_index(st, claims.sub) else { return Option.None }
+    if !st.users[ui].is_active { return Option.None }
+    Option.Some(st.users[ui].clone())
+}
+
+priv fn is_admin(u: User) -> bool {
+    u.user_type == "admin"
+}
+
+priv fn no_workspace() -> (u16, str) {
+    (200u16, err_msg("Admin accounts manage users and do not have a personal workspace"))
+}
+
+priv fn token_payload(token: str, u: User) -> str {
+    "{\"token\":${jq(token)},\"access_token\":${jq(token)},\"token_type\":\"Bearer\",\"user\":${user_public_json(u)}}"
+}
+
+priv fn parse_amount_field(raw: str, key: str) -> Option<f64> {
+    if jf64(raw, key) is .Some(v) { return .Some(v) }
+    if jstr(raw, key) is .Some(s) {
+        return try { Option.Some(std.num.parse_f64(s)?) } catch { _ => Option<f64>.None }
+    }
+    Option<f64>.None
+}
+
+// ───────────────────────────── the API dispatcher ─────────────────────────────
+
+priv fn handle_api(mut st: AppState, rid: u32, p0: str, p1: str, p2: str, token: str, body: str) -> (u16, str) needs { std.sys.Clock, std.sys.Fs } {
+    let _ = p2
+
+    // ── public auth routes ─────────────────────────────────────────────
+    if rid == 0u32 {
+        let username = jstr(body, "username") ?? ""
+        let password = jstr(body, "password") ?? ""
+        if username.len == 0 || password.len == 0 { return (422u16, err_msg("Username and password are required")) }
+        let Some(u) = find_user_by_name(st, username) else { return (200u16, err_msg("Invalid credentials")) }
+        if !verify_password(u.username, password, u.password_hash) { return (200u16, err_msg("Invalid credentials")) }
+        if !u.is_active { return (200u16, err_msg("Account is inactive")) }
+        if find_user_index(st, u.id) is .Some(ui) {
+            st.users[ui].last_login = now_iso()
+        }
+        log_activity(mut st, u.id, u.id, "login", "Password sign-in")
+        save_state(st)
+        return (200u16, ok_raw(token_payload(make_token(u.clone()), u)))
+    }
+
+    if rid == 1u32 {
+        let code = jstr(body, "accessCode") ?? ""
+        if code.len == 0 { code = jstr(body, "access_code") ?? "" }
+        if code.len == 0 { code = jstr(body, "code") ?? "" }
+        if code.len == 0 { return (422u16, err_msg("Access code is required")) }
+        let found: Option<User> = Option.None
+        for usr in st.users {
+            if usr.access_code == code {
+                found = Option.Some(usr.clone())
+                break
+            }
+        }
+        let Some(u) = found else { return (200u16, err_msg("Invalid access code")) }
+        if !u.is_active { return (200u16, err_msg("Account is inactive")) }
+        if find_user_index(st, u.id) is .Some(ui) {
+            st.users[ui].last_login = now_iso()
+        }
+        log_activity(mut st, u.id, u.id, "access_login", "Access-code sign-in")
+        save_state(st)
+        return (200u16, ok_raw(token_payload(make_token(u.clone()), u)))
+    }
+
+    // ── everything else requires a valid token ─────────────────────────
+    let Some(me) = user_for_token(st, token) else { return (401u16, "") }
+
+    if rid == 2u32 {
+        let pw = jstr(body, "password") ?? (jstr(body, "current_password") ?? "")
+        if pw.len == 0 { return (422u16, err_msg("Password is required")) }
+        if !verify_password(me.username, pw, me.password_hash) { return (200u16, err_msg("Invalid password")) }
+        return (200u16, ok_raw("{\"valid\":true}"))
+    }
+
+    if rid == 3u32 {
+        return (200u16, ok_raw(config_all_json(st)))
+    }
+
+    // Admin accounts are management-only: no dashboard, ledger, snapshots or history.
+    if is_admin(me.clone()) && rid >= 4u32 && rid <= 19u32 {
+        return no_workspace()
+    }
+
+    // ── dashboard data ────────────────────────────────────────────────
+    if rid == 4u32 {
+        let idx = ensure_audit(mut st, me.id)
+        save_state(st)
+        return (200u16, ok_raw(audit_json(st.audit[idx].clone())))
+    }
+
+    if rid == 5u32 {
+        let idx = ensure_audit(mut st, me.id)
+        let payload = jraw(body, "data") ?? body
+        let temp = st.audit[idx].clone()
+        let prev_explicit = jf64(payload, "previous_amount")
+        let start_explicit = jf64(payload, "starting_balance")
+        apply_audit_json(mut temp, payload)
+        recalc_audit(mut temp)
+        if prev_explicit is .Some(v) {
+            if temp.previous_override { temp.previous_amount = v }
+        }
+        if start_explicit is .Some(v) {
+            if temp.starting_override { temp.starting_balance = v }
+        }
+        st.audit[idx] = temp
+        log_activity(mut st, me.id, me.id, "data_save", "Dashboard data saved")
+        save_state(st)
+        return (200u16, ok_raw(audit_json(st.audit[idx].clone())))
+    }
+
+    // ── ledger ────────────────────────────────────────────────────────
+    if rid == 6u32 {
+        let out: str = std.text.with_capacity(512)
+        out.push("[")
+        let first: bool = true
+        let i: u64 = 0
+        while i < st.entities.len() {
+            let e = st.entities[i].clone()
+            if e.user_id == me.id {
+                if !first { out.push(",") }
+                first = false
+                out.push(entity_json(e))
+            }
+            i += 1
+        }
+        out.push("]")
+        return (200u16, ok_raw(out))
+    }
+
+    if rid == 7u32 || rid == 8u32 || rid == 9u32 || rid == 12u32 {
+        let module = p0
+        let key = p1
+        if module.len == 0 || key.len == 0 { return (422u16, err_msg("Module and entity key are required")) }
+
+        if rid == 7u32 {
+            recalc_ledger(mut st, me.id, module, key)
+            save_state(st)
+            let out: str = std.text.with_capacity(512)
+            out.push("[")
+            // gather matching then selection sort ascending
+            let matched: Vec<LedgerTx> = []
+            for t in st.transactions {
+                if t.user_id == me.id && t.module == module && t.entity_key == key {
+                    matched.push(t.clone())
+                }
+            }
+            let n = matched.len()
+            let i: u64 = 0
+            while i < n {
+                let best = i
+                let j = i + 1
+                while j < n {
+                    let a = matched[j].clone()
+                    let b = matched[best].clone()
+                    if a.tx_date < b.tx_date || (a.tx_date == b.tx_date && a.id < b.id) { best = j }
+                    j += 1
+                }
+                if best != i {
+                    let tmp = matched[i].clone()
+                    matched[i] = matched[best].clone()
+                    matched[best] = tmp
+                }
+                i += 1
+            }
+            let k: u64 = 0
+            while k < n {
+                if k > 0 { out.push(",") }
+                out.push(tx_json(matched[k].clone()))
+                k += 1
+            }
+            out.push("]")
+            return (200u16, ok_raw(out))
+        }
+
+        if rid == 8u32 {
+            let amount = parse_amount_field(body, "amount") ?? (parse_amount_field(body, "value") ?? 0.0)
+            let desc = jstr(body, "description") ?? (jstr(body, "note") ?? "")
+            let tx_date = jstr(body, "tx_date") ?? ""
+            if tx_date.len == 0 { tx_date = jstr(body, "date") ?? "" }
+            if tx_date.len == 0 {
+                let iso = now_iso()
+                tx_date = if iso.len >= 10 { iso[0..10].clone() } else { iso }
+            }
+            let id = next_id(mut st)
+            let tx = LedgerTx { id, user_id: me.id, module: module.clone(), entity_key: key.clone(), tx_date: tx_date.clone(), description: desc.clone(), amount, running_total: amount, created_at: now_iso() }
+            st.transactions.push(tx.clone())
+            recalc_ledger(mut st, me.id, module, key)
+            log_activity(mut st, me.id, me.id, "ledger_add", "Ledger transaction added")
+            save_state(st)
+            let ti = find_tx_index(st, id) ?? 0
+            let saved = if st.transactions.len() > 0 { st.transactions[ti].clone() } else { tx }
+            return (200u16, ok_raw(tx_json(saved)))
+        }
+
+        if rid == 9u32 {
+            let keep: Vec<LedgerTx> = []
+            for t in st.transactions {
+                if !(t.user_id == me.id && t.module == module && t.entity_key == key) { keep.push(t.clone()) }
+            }
+            st.transactions = keep
+            recalc_ledger(mut st, me.id, module, key)
+            log_activity(mut st, me.id, me.id, "ledger_clear", "Ledger transactions cleared")
+            save_state(st)
+            return (200u16, ok_msg("Ledger cleared"))
+        }
+
+        // rid == 12 total
+        recalc_ledger(mut st, me.id, module, key)
+        save_state(st)
+        let ei = ensure_entity(mut st, me.id, module, key)
+        let e = st.entities[ei].clone()
+        return (200u16, ok_raw("{\"module\":${jq(module)},\"entity_key\":${jq(key)},\"total\":${fmt2(e.total)},\"tx_count\":${e.tx_count}}"))
+    }
+
+    if rid == 10u32 || rid == 11u32 {
+        let tx_id = parse_id_path(p0)
+        if tx_id == 0 { return (422u16, err_msg("Transaction id is required")) }
+        let Some(ti) = find_tx_index(st, tx_id) else { return (200u16, err_msg("Transaction not found")) }
+        let cur = st.transactions[ti].clone()
+        if cur.user_id != me.id { return (200u16, err_msg("Transaction not found")) }
+        if rid == 10u32 {
+            let amount = cur.amount
+            if parse_amount_field(body, "amount") is .Some(v) { amount = v }
+            let desc = cur.description.clone()
+            if jstr(body, "description") is .Some(v) { desc = v }
+            let tx_date = cur.tx_date.clone()
+            if jstr(body, "tx_date") is .Some(v) { tx_date = v }
+            if jstr(body, "date") is .Some(v) { tx_date = v }
+            st.transactions[ti].amount = amount
+            st.transactions[ti].description = desc
+            st.transactions[ti].tx_date = tx_date
+            recalc_ledger(mut st, me.id, cur.module, cur.entity_key)
+            log_activity(mut st, me.id, me.id, "ledger_edit", "Ledger transaction updated")
+            save_state(st)
+            let saved = st.transactions[ti].clone()
+            return (200u16, ok_raw(tx_json(saved)))
+        }
+        remove_tx(mut st, ti)
+        recalc_ledger(mut st, me.id, cur.module, cur.entity_key)
+        log_activity(mut st, me.id, me.id, "ledger_delete", "Ledger transaction deleted")
+        save_state(st)
+        return (200u16, ok_msg("Transaction deleted"))
+    }
+
+    // ── snapshots / archive ───────────────────────────────────────────
+    if rid == 13u32 {
+        return (200u16, ok_raw(snapshots_json_for(st, me.id)))
+    }
+
+    if rid == 14u32 {
+        let data_raw = jraw(body, "data") ?? ""
+        if data_raw.len == 0 {
+            let idx = ensure_audit(mut st, me.id)
+            let temp = st.audit[idx].clone()
+            apply_audit_json(mut temp, body)
+            recalc_audit(mut temp)
+            data_raw = audit_json(temp)
+        }
+        let note = jstr(body, "note") ?? (jstr(body, "label") ?? "")
+        let ct_explicit = jf64(body, "current_total")
+        let current_total = total_from_audit_json(data_raw)
+        if ct_explicit is .Some(v) { current_total = v }
+        let id = next_id(mut st)
+        let snap = Snapshot { id, user_id: me.id, data: data_raw.clone(), current_total, note: note.clone(), created_at: now_iso() }
+        st.snapshots.push(snap.clone())
+        // trim to 50 newest per user
+        let count: u64 = 0
+        let min_id: u64 = 0
+        for s in st.snapshots {
+            if s.user_id == me.id {
+                count += 1
+                if min_id == 0 || s.id < min_id { min_id = s.id }
+            }
+        }
+        while count > 50 {
+            let Some(mi) = index_of_snapshot(st, min_id) else { break }
+            try { let _ = st.snapshots.remove(mi)? } catch { std.NotFound { .. } => () }
+            count -= 1
+            min_id = 0
+            let c2: u64 = 0
+            for s in st.snapshots {
+                if s.user_id == me.id {
+                    c2 += 1
+                    if min_id == 0 || s.id < min_id { min_id = s.id }
+                }
+            }
+            if c2 >= count && min_id == 0 { break }
+        }
+        log_activity(mut st, me.id, me.id, "snapshot_save", "Archive snapshot saved")
+        save_state(st)
+        return (200u16, ok_raw(snapshot_json(snap)))
+    }
+
+    if rid == 15u32 {
+        let sid = ju64(body, "id") ?? (ju64(body, "snapshot_id") ?? 0)
+        if sid == 0 { return (422u16, err_msg("Snapshot id is required")) }
+        let Some(si) = index_of_snapshot(st, sid) else { return (200u16, ok_msg("Snapshot restored")) }
+        let snap = st.snapshots[si].clone()
+        if snap.user_id == me.id {
+            let idx = ensure_audit(mut st, me.id)
+            let temp = st.audit[idx].clone()
+            apply_audit_json(mut temp, snap.data)
+            recalc_audit(mut temp)
+            st.audit[idx] = temp
+            log_activity(mut st, me.id, me.id, "snapshot_restore", "Archive snapshot restored")
+            save_state(st)
+        }
+        return (200u16, ok_msg("Snapshot restored"))
+    }
+
+    if rid == 16u32 {
+        let sid = ju64(body, "id") ?? (ju64(body, "snapshot_id") ?? 0)
+        if sid == 0 { return (422u16, err_msg("Snapshot id is required")) }
+        let Some(si) = index_of_snapshot(st, sid) else { return (200u16, ok_msg("Snapshot deleted")) }
+        if st.snapshots[si].user_id == me.id {
+            try { let _ = st.snapshots.remove(si)? } catch { std.NotFound { .. } => () }
+            log_activity(mut st, me.id, me.id, "snapshot_delete", "Archive snapshot deleted")
+            save_state(st)
+        }
+        return (200u16, ok_msg("Snapshot deleted"))
+    }
+
+    // ── history ───────────────────────────────────────────────────────
+    if rid == 17u32 {
+        let data_raw = jraw(body, "data") ?? "{}"
+        let ledger_raw = jraw(body, "ledger") ?? "{}"
+        let grand = jf64(body, "grand_total") ?? (jf64(body, "grandTotal") ?? -1.0)
+        if grand < 0.0 { grand = total_from_audit_json(data_raw) }
+        let profit = jf64(body, "dailyProfit") ?? (jf64(body, "daily_profit") ?? 0.0)
+        let id = next_id(mut st)
+        let entry = HistoryEntry { id, user_id: me.id, data: data_raw.clone(), ledger: ledger_raw.clone(), grand_total: grand, daily_profit: profit, created_at: now_iso() }
+        st.history.push(entry.clone())
+        log_activity(mut st, me.id, me.id, "history_save", "History entry saved")
+        save_state(st)
+        return (200u16, ok_raw(history_json(entry)))
+    }
+
+    if rid == 18u32 {
+        return (200u16, ok_raw(history_json_for(st, me.id)))
+    }
+
+    if rid == 19u32 {
+        let hid = ju64(body, "id") ?? (ju64(body, "history_id") ?? 0)
+        if hid == 0 { return (422u16, err_msg("History id is required")) }
+        let found: Option<HistoryEntry> = Option.None
+        for h in st.history {
+            if h.id == hid && h.user_id == me.id {
+                found = Option.Some(h.clone())
+                break
+            }
+        }
+        let Some(entry) = found else { return (200u16, err_msg("History entry not found")) }
+        // Applying a history entry back to the live dashboard data is a convenience.
+        if jraw(entry.data, "mainshop") is .Some(_) || jraw(entry.data, "people") is .Some(_) || jraw(entry.data, "bashi") is .Some(_) {
+            let idx = ensure_audit(mut st, me.id)
+            let temp = st.audit[idx].clone()
+            apply_audit_json(mut temp, entry.data)
+            recalc_audit(mut temp)
+            st.audit[idx] = temp
+        }
+        log_activity(mut st, me.id, me.id, "history_restore", "History entry restored")
+        save_state(st)
+        return (200u16, ok_raw(history_json(entry)))
+    }
+
+    // ── own password ──────────────────────────────────────────────────
+    if rid == 20u32 {
+        let old_pw = jstr(body, "old_password") ?? (jstr(body, "current_password") ?? (jstr(body, "oldPassword") ?? ""))
+        let new_pw = jstr(body, "new_password") ?? (jstr(body, "newPassword") ?? "")
+        if new_pw.len == 0 { return (422u16, err_msg("New password is required")) }
+        if old_pw.len > 0 && !verify_password(me.username, old_pw, me.password_hash) { return (200u16, err_msg("Current password is incorrect")) }
+        let Some(ui) = find_user_index(st, me.id) else { return (200u16, err_msg("User not found")) }
+        st.users[ui].password_hash = hash_password(me.username, new_pw)
+        log_activity(mut st, me.id, me.id, "password_change", "Password changed")
+        save_state(st)
+        return (200u16, ok_msg("Password updated"))
+    }
+
+    // ── user management (admin) ───────────────────────────────────────
+    if rid == 21u32 || rid == 22u32 || rid == 23u32 || rid == 24u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+
+        if rid == 21u32 {
+            let out: str = std.text.with_capacity(512)
+            out.push("[")
+            let i: u64 = 0
+            while i < st.users.len() {
+                if i > 0 { out.push(",") }
+                out.push(admin_user_json(st, st.users[i].clone()))
+                i += 1
+            }
+            out.push("]")
+            return (200u16, ok_raw(out))
+        }
+
+        if rid == 22u32 {
+            let username = jstr(body, "username") ?? ""
+            let password = jstr(body, "password") ?? ""
+            if username.len == 0 || password.len == 0 { return (422u16, err_msg("Username and password are required")) }
+            if find_user_by_name(st, username) is .Some(_) { return (200u16, err_msg("Username already exists")) }
+            let code = jstr(body, "access_code") ?? (jstr(body, "accessCode") ?? "")
+            if code.len == 0 {
+                // 6-digit code from next id + clock nanoseconds
+                let mixed = (st.next_id * 7919 + (std.sys.Clock.now() % 900000)) % 900000 + 100000
+                code = std.text.show(mixed)
+            }
+            let user_type = jstr(body, "user_type") ?? (jstr(body, "userType") ?? (jstr(body, "role") ?? "user"))
+            let active = jbool(body, "is_active") ?? true
+            let id = next_id(mut st)
+            let u = User { id, username: username.clone(), password_hash: hash_password(username, password), access_code: code.clone(), user_type: user_type.clone(), is_active: active, created_at: now_iso(), last_login: "".clone() }
+            st.users.push(u.clone())
+            if user_type != "admin" {
+                let aidx = ensure_audit(mut st, id)
+                recalc_audit(mut st.audit[aidx])
+            }
+            log_activity(mut st, me.id, id, "user_add", "User created")
+            save_state(st)
+            return (200u16, ok_raw(user_public_json(u)))
+        }
+
+        if rid == 23u32 {
+            let uid = ju64(body, "id") ?? (ju64(body, "user_id") ?? 0)
+            if uid == 0 { return (422u16, err_msg("User id is required")) }
+            if uid == me.id { return (200u16, err_msg("Cannot delete the signed-in account")) }
+            let Some(ui) = find_user_index(st, uid) else { return (200u16, err_msg("User not found")) }
+            try { let _ = st.users.remove(ui)? } catch { std.NotFound { .. } => () }
+            strip_user_data(mut st, uid)
+            log_activity(mut st, me.id, uid, "user_delete", "User deleted")
+            save_state(st)
+            return (200u16, ok_msg("User deleted"))
+        }
+
+        // rid == 24 reset password
+        let uid = ju64(body, "id") ?? (ju64(body, "user_id") ?? 0)
+        let np = jstr(body, "new_password") ?? (jstr(body, "newPassword") ?? (jstr(body, "password") ?? ""))
+        if uid == 0 || np.len == 0 { return (422u16, err_msg("User id and new password are required")) }
+        let Some(ui) = find_user_index(st, uid) else { return (200u16, err_msg("User not found")) }
+        let uname = st.users[ui].username.clone()
+        st.users[ui].password_hash = hash_password(uname, np)
+        log_activity(mut st, me.id, uid, "password_reset", "Password reset by admin")
+        save_state(st)
+        return (200u16, ok_msg("Password reset"))
+    }
+
+    // ── admin console ─────────────────────────────────────────────────
+    if rid == 25u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        let active_users: u64 = 0
+        for u in st.users { if u.is_active { active_users += 1 } }
+        let total_liquidity: f64 = 0.0
+        for a in st.audit { total_liquidity += a.liquidity }
+        let overview = "{\"users\":${st.users.len()},\"active_users\":${active_users},\"snapshots\":${st.snapshots.len()},\"history\":${st.history.len()},\"backups\":${st.backups.len()},\"entities\":${st.entities.len()},\"transactions\":${st.transactions.len()},\"activity\":${st.activity.len()},\"total_liquidity\":${fmt2(total_liquidity)},\"server_time\":${jq(now_iso())},\"engine\":\"blood-0.0.28\"}"
+        return (200u16, ok_raw(overview))
+    }
+
+    if rid == 26u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        let out: str = std.text.with_capacity(512)
+        out.push("[")
+        let i: u64 = 0
+        while i < st.users.len() {
+            if i > 0 { out.push(",") }
+            out.push(admin_user_json(st, st.users[i].clone()))
+            i += 1
+        }
+        out.push("]")
+        return (200u16, ok_raw(out))
+    }
+
+    if rid == 27u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        let uid = parse_id_path(p0)
+        let Some(ui) = find_user_index(st, uid) else { return (200u16, err_msg("User not found")) }
+        let u = st.users[ui].clone()
+        if is_admin(u.clone()) { return no_workspace() }
+        let aidx = ensure_audit(mut st, uid)
+        let data = audit_json(st.audit[aidx].clone())
+        return (200u16, ok_raw("{\"user\":${user_public_json(u)},\"audit\":${data},\"data\":${data}}"))
+    }
+
+    if rid == 28u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        let uid = parse_id_path(p0)
+        let Some(ui) = find_user_index(st, uid) else { return (200u16, err_msg("User not found")) }
+        if is_admin(st.users[ui].clone()) { return no_workspace() }
+        return (200u16, ok_raw(snapshots_json_for(st, uid)))
+    }
+
+    if rid == 29u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        return (200u16, ok_raw(snapshots_json_all(st)))
+    }
+
+    if rid == 30u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        let uid = ju64(body, "user_id") ?? (ju64(body, "id") ?? 0)
+        if uid == 0 { return (422u16, err_msg("User id is required")) }
+        let Some(ui) = find_user_index(st, uid) else { return (200u16, err_msg("User not found")) }
+        let next_active = !st.users[ui].is_active
+        st.users[ui].is_active = next_active
+        let u = st.users[ui].clone()
+        if next_active { log_activity(mut st, me.id, uid, "user_enable", "User enabled") }
+        else { log_activity(mut st, me.id, uid, "user_disable", "User disabled") }
+        save_state(st)
+        return (200u16, ok_raw(user_public_json(u)))
+    }
+
+    if rid == 31u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        let uid = ju64(body, "user_id") ?? (ju64(body, "userId") ?? (ju64(body, "id") ?? 0))
+        if uid == 0 { return (422u16, err_msg("User id is required")) }
+        let Some(ui) = find_user_index(st, uid) else { return (200u16, err_msg("User not found")) }
+        if is_admin(st.users[ui].clone()) { return no_workspace() }
+        let doc_raw = jraw(body, "document") ?? (jraw(body, "export") ?? body)
+        let decoded: Option<ExportDoc> = try { Option.Some(std.json.decode<ExportDoc>(doc_raw)?) } catch { std.json.Bad { .. } => Option.None }
+        let Some(doc) = decoded else { return (422u16, err_msg("Invalid import document")) }
+        // replace audit
+        let aidx = ensure_audit(mut st, uid)
+        if doc.audit is .Some(a) {
+            st.audit[aidx] = a
+            recalc_audit(mut st.audit[aidx])
+        }
+        // replace snapshots
+        let keep_s: Vec<Snapshot> = []
+        for s in st.snapshots { if s.user_id != uid { keep_s.push(s.clone()) } }
+        st.snapshots = keep_s
+        let n_snap: u64 = 0
+        for s in doc.snapshots {
+            let id = next_id(mut st)
+            n_snap += 1
+            st.snapshots.push(Snapshot { id, user_id: uid, data: s.data.clone(), current_total: s.current_total, note: s.note.clone(), created_at: s.created_at.clone() })
+        }
+        // replace history
+        let keep_h: Vec<HistoryEntry> = []
+        for h in st.history { if h.user_id != uid { keep_h.push(h.clone()) } }
+        st.history = keep_h
+        let n_hist: u64 = 0
+        for h in doc.history {
+            let id = next_id(mut st)
+            n_hist += 1
+            st.history.push(HistoryEntry { id, user_id: uid, data: h.data.clone(), ledger: h.ledger.clone(), grand_total: h.grand_total, daily_profit: h.daily_profit, created_at: h.created_at.clone() })
+        }
+        // replace ledger
+        let keep_e: Vec<LedgerEntity> = []
+        for e in st.entities { if e.user_id != uid { keep_e.push(e.clone()) } }
+        st.entities = keep_e
+        for e in doc.entities {
+            st.entities.push(LedgerEntity { user_id: uid, module: e.module.clone(), entity_key: e.entity_key.clone(), total: e.total, tx_count: e.tx_count, updated_at: e.updated_at.clone() })
+        }
+        let keep_t: Vec<LedgerTx> = []
+        for t in st.transactions { if t.user_id != uid { keep_t.push(t.clone()) } }
+        st.transactions = keep_t
+        let n_tx: u64 = 0
+        for t in doc.transactions {
+            let id = next_id(mut st)
+            n_tx += 1
+            st.transactions.push(LedgerTx { id, user_id: uid, module: t.module.clone(), entity_key: t.entity_key.clone(), tx_date: t.tx_date.clone(), description: t.description.clone(), amount: t.amount, running_total: t.running_total, created_at: t.created_at.clone() })
+        }
+        log_activity(mut st, me.id, uid, "user_import", "User data imported")
+        save_state(st)
+        return (200u16, ok_raw("{\"user_id\":${uid},\"snapshots\":${n_snap},\"history\":${n_hist},\"transactions\":${n_tx}}"))
+    }
+
+    if rid == 32u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        let uid = parse_id_path(p0)
+        let Some(ui) = find_user_index(st, uid) else { return (200u16, err_msg("User not found")) }
+        let u = st.users[ui].clone()
+        if is_admin(u.clone()) { return no_workspace() }
+        let aidx = ensure_audit(mut st, uid)
+        let snaps: Vec<Snapshot> = []
+        for s in st.snapshots { if s.user_id == uid { snaps.push(s.clone()) } }
+        let hists: Vec<HistoryEntry> = []
+        for h in st.history { if h.user_id == uid { hists.push(h.clone()) } }
+        let ents: Vec<LedgerEntity> = []
+        for e in st.entities { if e.user_id == uid { ents.push(e.clone()) } }
+        let txs: Vec<LedgerTx> = []
+        for t in st.transactions { if t.user_id == uid { txs.push(t.clone()) } }
+        let doc = ExportDoc { exported_at: now_iso(), user_id: uid, username: u.username.clone(), audit: Option.Some(st.audit[aidx].clone()), snapshots: snaps, history: hists, entities: ents, transactions: txs }
+        return (200u16, ok_raw(std.json.encode(doc)))
+    }
+
+    if rid == 33u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        let out = "{\"exported_at\":${jq(now_iso())},\"snapshots\":${snapshots_json_all(st)}}"
+        return (200u16, ok_raw(out))
+    }
+
+    if rid == 34u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        return (200u16, ok_raw(activity_json_all(st)))
+    }
+
+    if rid == 35u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        return (200u16, ok_raw(config_all_json(st)))
+    }
+
+    if rid == 36u32 {
+        if !is_admin(me.clone()) { return (200u16, err_msg("Admin access required")) }
+        let key = jstr(body, "key") ?? ""
+        if key.len == 0 { return (422u16, err_msg("Config key is required")) }
+        let label = jstr(body, "label") ?? key
+        let formula = jstr(body, "formula") ?? ""
+        let found: bool = false
+        let i: u64 = 0
+        while i < st.config.len() {
+            if st.config[i].key == key {
+                st.config[i].label = label.clone()
+                st.config[i].formula = formula.clone()
+                found = true
+                break
+            }
+            i += 1
+        }
+        if !found {
+            st.config.push(ConfigRow { key: key.clone(), label: label.clone(), formula: formula.clone() })
+        }
+        log_activity(mut st, me.id, me.id, "config_update", "System config updated")
+        save_state(st)
+        return (200u16, ok_raw(config_all_json(st)))
+    }
+
+    // ── backups ───────────────────────────────────────────────────────
+    if rid == 37u32 {
+        if is_admin(me.clone()) { return (200u16, ok_raw(backups_json_all(st))) }
+        return (200u16, ok_raw(backups_json_for(st, me.id)))
+    }
+
+    if rid == 38u32 {
+        let target = me.id
+        if is_admin(me.clone()) {
+            let maybe_uid = ju64(body, "user_id") ?? (ju64(body, "userId") ?? 0)
+            if maybe_uid == 0 { return (422u16, err_msg("Target user is required")) }
+            let Some(ui) = find_user_index(st, maybe_uid) else { return (200u16, err_msg("User not found")) }
+            if is_admin(st.users[ui].clone()) { return no_workspace() }
+            target = maybe_uid
+        }
+        let btype = jstr(body, "backup_type") ?? (jstr(body, "type") ?? "manual")
+        let aidx = ensure_audit(mut st, target)
+        let data = audit_json(st.audit[aidx].clone())
+        let id = next_id(mut st)
+        let b = Backup { id, user_id: target, backup_type: btype.clone(), data: data.clone(), current_total: st.audit[aidx].current_total, created_at: now_iso() }
+        st.backups.push(b.clone())
+        log_activity(mut st, me.id, target, "backup_create", "Server backup created")
+        save_state(st)
+        return (200u16, ok_raw(backup_json(b)))
+    }
+
+    if rid == 39u32 {
+        let bid = ju64(body, "id") ?? (ju64(body, "backup_id") ?? 0)
+        if bid == 0 { return (422u16, err_msg("Backup id is required")) }
+        let found: Option<u64> = Option.None
+        let i: u64 = 0
+        while i < st.backups.len() {
+            let b = st.backups[i].clone()
+            if b.id == bid && (b.user_id == me.id || is_admin(me.clone())) {
+                found = Option.Some(i)
+                break
+            }
+            i += 1
+        }
+        if found is .Some(bi) {
+            try { let _ = st.backups.remove(bi)? } catch { std.NotFound { .. } => () }
+            log_activity(mut st, me.id, me.id, "backup_delete", "Server backup deleted")
+            save_state(st)
+        }
+        return (200u16, ok_msg("Backup deleted"))
+    }
+
+    (404u16, err_msg("Route not found"))
+}
+
+priv fn index_of_snapshot(st: AppState, sid: u64) -> Option<u64> {
+    let i: u64 = 0
+    while i < st.snapshots.len() {
+        if st.snapshots[i].id == sid { return .Some(i) }
+        i += 1
+    }
+    Option.None
+}
+
+priv fn strip_user_data(mut st: AppState, uid: u64) {
+    let keep_a: Vec<AuditData> = []
+    for a in st.audit { if a.user_id != uid { keep_a.push(a.clone()) } }
+    st.audit = keep_a
+    let keep_s: Vec<Snapshot> = []
+    for s in st.snapshots { if s.user_id != uid { keep_s.push(s.clone()) } }
+    st.snapshots = keep_s
+    let keep_h: Vec<HistoryEntry> = []
+    for h in st.history { if h.user_id != uid { keep_h.push(h.clone()) } }
+    st.history = keep_h
+    let keep_b: Vec<Backup> = []
+    for b in st.backups { if b.user_id != uid { keep_b.push(b.clone()) } }
+    st.backups = keep_b
+    let keep_e: Vec<LedgerEntity> = []
+    for e in st.entities { if e.user_id != uid { keep_e.push(e.clone()) } }
+    st.entities = keep_e
+    let keep_t: Vec<LedgerTx> = []
+    for t in st.transactions { if t.user_id != uid { keep_t.push(t.clone()) } }
+    st.transactions = keep_t
+}
+
+// ───────────────────────────── static / SPA files ─────────────────────────────
+
+priv fn read_web_file(path: str) -> Option<str> needs { std.sys.Fs } {
+    return try {
+        Option.Some(std.sys.Fs.read_text(path)?)
+    } catch {
+        std.sys.IoError { .. } => Option.None
+        std.Malformed { .. } => Option.None
+    }
+}
+
+priv fn serve_asset(rel: str) -> http.Response needs { std.sys.Fs } {
+    // block path traversal
+    if rel.contains("..") {
+        return http.Response.text(404, move "not found")
+    }
+    let path = "web/assets/$rel".clone()
+    if read_web_file(path) is .Some(text) {
+        let ct = "application/octet-stream".clone()
+        if rel.ends_with(".js") { ct = "application/javascript; charset=utf-8".clone() }
+        else if rel.ends_with(".css") { ct = "text/css; charset=utf-8".clone() }
+        else if rel.ends_with(".svg") { ct = "image/svg+xml".clone() }
+        else if rel.ends_with(".json") { ct = "application/json".clone() }
+        else if rel.ends_with(".html") { ct = "text/html; charset=utf-8".clone() }
+        return http.Response.text(200, move text).with_content_type(ct).with_header("Cache-Control", "no-store")
+    }
+    http.Response.text(404, move "not found")
+}
+
+priv fn serve_index() -> http.Response needs { std.sys.Fs } {
+    if read_web_file("web/index.html".clone()) is .Some(text) {
+        return http.Response.text(200, move text).with_content_type("text/html; charset=utf-8").with_header("Cache-Control", "no-store")
+    }
+    http.Response.text(500, move "web/index.html is missing")
+}
+
+priv fn json_response(status: u16, body: str) -> http.Response {
+    if status == 401u16 {
+        return http.Response.empty(401).with_header("Access-Control-Allow-Origin", "*").with_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Access-Token").with_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+    }
+    http.Response.text(status, body.clone())
+        .with_content_type("application/json; charset=utf-8")
+        .with_header("Access-Control-Allow-Origin", "*")
+        .with_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Access-Token")
+        .with_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+        .with_header("Cache-Control", "no-store")
+}
+
+// ───────────────────────────── HTTP application ─────────────────────────────
+
+priv fn store_new() -> std.sync.Shared<std.sync.Mutex<AppState>> needs { std.sys.Fs } {
+    let seeded = load_state()
+    std.sync.Shared.new_mutex<AppState>(seeded)
+}
+
+layer FinanceProApp: http.App needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
+    let store: std.sync.Shared<std.sync.Mutex<AppState>> = store_new()
+
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        // auth + data
+        b.add(http.Method.Post, "/api/auth/login/", 0u32)?
+        b.add(http.Method.Post, "/api/auth/access-code/", 1u32)?
+        b.add(http.Method.Post, "/api/auth/verify-password/", 2u32)?
+        b.add(http.Method.Get, "/api/config/", 3u32)?
+        b.add(http.Method.Get, "/api/data/load/", 4u32)?
+        b.add(http.Method.Post, "/api/data/save/", 5u32)?
+        // ledger
+        b.add(http.Method.Get, "/api/ledger/entities/", 6u32)?
+        b.add(http.Method.Get, "/api/ledger/{module}/{entity_key}/", 7u32)?
+        b.add(http.Method.Post, "/api/ledger/{module}/{entity_key}/", 8u32)?
+        b.add(http.Method.Post, "/api/ledger/{module}/{entity_key}/delete-all/", 9u32)?
+        b.add(http.Method.Put, "/api/ledger/transactions/{tx_id}/", 10u32)?
+        b.add(http.Method.Delete, "/api/ledger/transactions/{tx_id}/", 11u32)?
+        b.add(http.Method.Get, "/api/ledger/{module}/{entity_key}/total/", 12u32)?
+        // snapshots / history
+        b.add(http.Method.Get, "/api/snapshot/list/", 13u32)?
+        b.add(http.Method.Post, "/api/snapshot/save/", 14u32)?
+        b.add(http.Method.Post, "/api/snapshot/restore/", 15u32)?
+        b.add(http.Method.Post, "/api/snapshot/delete/", 16u32)?
+        b.add(http.Method.Post, "/api/history/save/", 17u32)?
+        b.add(http.Method.Get, "/api/history/list/", 18u32)?
+        b.add(http.Method.Post, "/api/history/restore/", 19u32)?
+        // password / users
+        b.add(http.Method.Post, "/api/password/change/", 20u32)?
+        b.add(http.Method.Get, "/api/users/list/", 21u32)?
+        b.add(http.Method.Post, "/api/users/add/", 22u32)?
+        b.add(http.Method.Post, "/api/users/delete/", 23u32)?
+        b.add(http.Method.Post, "/api/users/reset-password/", 24u32)?
+        // admin
+        b.add(http.Method.Get, "/api/admin/overview/", 25u32)?
+        b.add(http.Method.Get, "/api/admin/users/", 26u32)?
+        b.add(http.Method.Get, "/api/admin/user/{id}/data/", 27u32)?
+        b.add(http.Method.Get, "/api/admin/user/{id}/snapshots/", 28u32)?
+        b.add(http.Method.Get, "/api/admin/snapshots/", 29u32)?
+        b.add(http.Method.Post, "/api/admin/user/toggle/", 30u32)?
+        b.add(http.Method.Post, "/api/admin/user/import/", 31u32)?
+        b.add(http.Method.Get, "/api/admin/user/{id}/export/", 32u32)?
+        b.add(http.Method.Get, "/api/admin/export/snapshots/", 33u32)?
+        b.add(http.Method.Get, "/api/admin/activity/", 34u32)?
+        b.add(http.Method.Get, "/api/admin/config/", 35u32)?
+        b.add(http.Method.Post, "/api/admin/config/update/", 36u32)?
+        // backups
+        b.add(http.Method.Get, "/api/backup/list/", 37u32)?
+        b.add(http.Method.Post, "/api/backup/create/", 38u32)?
+        b.add(http.Method.Post, "/api/backup/delete/", 39u32)?
+        // static + SPA
+        b.add(http.Method.Get, "/assets/*path", 100u32)?
+        b.add(http.Method.Get, "/favicon.svg", 101u32)?
+        b.add(http.Method.Get, "/", 102u32)?
+        b.add(http.Method.Get, "/setup", 103u32)?
+        b.add(http.Method.Get, "/dashboard", 104u32)?
+        b.add(http.Method.Get, "/admin", 105u32)?
+        b.add(http.Method.Get, "/{module}/{entityId}", 106u32)?
+        b.add(http.Method.Get, "/api/*rest", 107u32)?
+        b.add(http.Method.Post, "/api/*rest", 108u32)?
+        b.add(http.Method.Put, "/api/*rest", 109u32)?
+        b.add(http.Method.Delete, "/api/*rest", 110u32)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        let rid: u32 = req.route_id()
+        if rid >= 100u32 {
+            if rid >= 107u32 && rid <= 110u32 {
+                return json_response(404u16, "{\"success\":false,\"data\":null,\"error\":\"Not found\",\"message\":\"Not found\"}")
+            }
+            if rid == 100u32 {
+                let rel = req.param(0) ?? ""
+                return serve_asset(rel)
+            }
+            if rid == 101u32 {
+                let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#7C5CFF\"/><stop offset=\"1\" stop-color=\"#00D4A6\"/></linearGradient></defs><rect width=\"64\" height=\"64\" rx=\"16\" fill=\"url(#g)\"/><path d=\"M18 42V22h8c7 0 11 3.5 11 10s-4 10-11 10h-8zm7-5h1c3 0 5-1.5 5-5s-2-5-5-5h-1v10z\" fill=\"#fff\"/></svg>"
+                return http.Response.text(200, move svg).with_content_type("image/svg+xml")
+            }
+            if rid == 106u32 {
+                let m0 = req.param(0) ?? ""
+                if m0 == "api" {
+                    return json_response(404u16, "{\"success\":false,\"data\":null,\"error\":\"Not found\",\"message\":\"Not found\"}")
+                }
+            }
+            return serve_index()
+        }
+
+        if req.method() is http.Method.Options {
+            return http.Response.empty(204).with_header("Access-Control-Allow-Origin", "*").with_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Access-Token").with_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+        }
+
+        let p0: str = req.param(0) ?? ""
+        let p1: str = req.param(1) ?? ""
+        let p2: str = req.param(2) ?? ""
+        let token: str = bearer_token(req) ?? ""
+        let body: str = std.bytes.to_str(req.body_bytes()) ?? ""
+
+        let (status, text): (u16, str) = std.sync.Shared.with_mutex<AppState, (u16, str)>(store, |mut st: AppState| -> (u16, str) {
+            handle_api(mut st, rid, p0, p1, p2, token, body)
+        })
+        json_response(status, text)
+    }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError, http.RouteConflict } {
+    std.sys.Stdio.eprintln("GMC FinancePro (Blood) listening on 0.0.0.0:8000")
+    provide { std.sys.Host, FinanceProApp } {
+        http.serve_with(8000u16, http.ServeOptions { addr: http.ANY_ADDR }, { _ => .Continue })?
+    }
+}

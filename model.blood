@@ -1,0 +1,504 @@
+namespace financepro
+
+// ───────────────────────────── data model ─────────────────────────────
+
+@derive(std.Json)
+pub struct User {
+    pub id: u64
+    pub username: str
+    pub password_hash: str
+    pub access_code: str
+    pub user_type: str
+    pub is_active: bool = true
+    pub created_at: str = ""
+    pub last_login: str = ""
+}
+
+@derive(std.Json)
+pub struct AuditData {
+    pub user_id: u64
+    pub mainshop: str = "[]"
+    pub people: str = "[]"
+    pub bashi: str = "[]"
+    pub liquidity: f64 = 0.0
+    pub current_total: f64 = 0.0
+    pub previous_amount: f64 = 0.0
+    pub starting_balance: f64 = 0.0
+    pub previous_override: bool = false
+    pub starting_override: bool = false
+    pub labels: str = "{}"
+    pub timestamps: str = "{}"
+    pub updated_at: str = ""
+}
+
+@derive(std.Json)
+pub struct LedgerEntity {
+    pub user_id: u64
+    pub module: str
+    pub entity_key: str
+    pub total: f64 = 0.0
+    pub tx_count: u64 = 0
+    pub updated_at: str = ""
+}
+
+@derive(std.Json)
+pub struct LedgerTx {
+    pub id: u64
+    pub user_id: u64
+    pub module: str
+    pub entity_key: str
+    pub tx_date: str = ""
+    pub description: str = ""
+    pub amount: f64 = 0.0
+    pub running_total: f64 = 0.0
+    pub created_at: str = ""
+}
+
+@derive(std.Json)
+pub struct Snapshot {
+    pub id: u64
+    pub user_id: u64
+    pub data: str = "{}"
+    pub current_total: f64 = 0.0
+    pub note: str = ""
+    pub created_at: str = ""
+}
+
+@derive(std.Json)
+pub struct HistoryEntry {
+    pub id: u64
+    pub user_id: u64
+    pub data: str = "{}"
+    pub ledger: str = "{}"
+    pub grand_total: f64 = 0.0
+    pub daily_profit: f64 = 0.0
+    pub created_at: str = ""
+}
+
+@derive(std.Json)
+pub struct Backup {
+    pub id: u64
+    pub user_id: u64
+    pub backup_type: str = "manual"
+    pub data: str = "{}"
+    pub current_total: f64 = 0.0
+    pub created_at: str = ""
+}
+
+@derive(std.Json)
+pub struct Activity {
+    pub id: u64
+    pub user_id: u64
+    pub target_user_id: u64 = 0
+    pub action: str
+    pub details: str = ""
+    pub ip_address: str = "127.0.0.1"
+    pub created_at: str = ""
+}
+
+@derive(std.Json)
+pub struct ConfigRow {
+    pub key: str
+    pub label: str = ""
+    pub formula: str = ""
+}
+
+@derive(std.Json)
+pub struct AppState {
+    pub next_id: u64 = 1
+    pub users: Vec<User> = []
+    pub audit: Vec<AuditData> = []
+    pub entities: Vec<LedgerEntity> = []
+    pub transactions: Vec<LedgerTx> = []
+    pub snapshots: Vec<Snapshot> = []
+    pub history: Vec<HistoryEntry> = []
+    pub backups: Vec<Backup> = []
+    pub activity: Vec<Activity> = []
+    pub config: Vec<ConfigRow> = []
+}
+
+@derive(std.Json)
+pub struct TokenClaims {
+    pub sub: u64
+    pub username: str
+    pub role: str
+    pub iss: str
+    pub aud: str
+    pub iat: i64
+    pub exp: i64
+}
+
+@derive(std.Json)
+pub struct ExportDoc {
+    pub exported_at: str = ""
+    pub user_id: u64 = 0
+    pub username: str = ""
+    pub audit: Option<AuditData> = .None
+    pub snapshots: Vec<Snapshot> = []
+    pub history: Vec<HistoryEntry> = []
+    pub entities: Vec<LedgerEntity> = []
+    pub transactions: Vec<LedgerTx> = []
+}
+
+@derive(std.Json)
+pub struct ImportRequest {
+    pub user_id: u64
+    pub document: ExportDoc
+}
+
+@derive(std.Json)
+pub struct SnapshotExport {
+    pub exported_at: str = ""
+    pub snapshots: Vec<Snapshot> = []
+}
+
+// ───────────────────────────── utilities ─────────────────────────────
+
+fn now_iso() -> str needs { std.sys.Clock } {
+    let raw = std.time.format_rfc3339(std.sys.Clock.wall())
+    if raw.len() >= 20 { "${raw[0..19]}Z" } else { raw }
+}
+
+fn now_secs() -> i64 needs { std.sys.Clock } {
+    std.sys.Clock.wall().ns / 1_000_000_000
+}
+
+fn json_escape(s: str) -> str {
+    let out: str = std.text.with_capacity(s.len() + 8)
+    let start: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        let b: u8 = s.byte(i)
+        if b == 34 || b == 92 || b == 10 || b == 13 || b == 9 || b < 32 {
+            if i > start { out.push(s[start..i]) }
+            if b == 34 { out.push("\\\"") }
+            else if b == 92 { out.push("\\\\") }
+            else if b == 10 { out.push("\\n") }
+            else if b == 13 { out.push("\\r") }
+            else if b == 9 { out.push("\\t") }
+            else { out.push(" ") }
+            start = i + 1
+        }
+        i += 1
+    }
+    if start < s.len() { out.push(s[start..s.len()]) }
+    out
+}
+
+fn jq(s: str) -> str {
+    "\"${json_escape(s)}\""
+}
+
+fn ok_raw(data: str) -> str {
+    "{\"success\":true,\"data\":$data,\"message\":\"\"}"
+}
+
+fn ok_msg(msg: str) -> str {
+    "{\"success\":true,\"data\":null,\"message\":\"${json_escape(msg)}\"}"
+}
+
+fn err_msg(msg: str) -> str {
+    "{\"success\":false,\"data\":null,\"error\":\"${json_escape(msg)}\",\"message\":\"${json_escape(msg)}\"}"
+}
+
+fn bool_str(b: bool) -> str {
+    if b { "true" } else { "false" }
+}
+
+fn num_str(v: f64) -> str {
+    std.text.show(v)
+}
+
+fn user_public_json(u: User) -> str {
+    "{\"id\":${u.id},\"username\":${jq(u.username)},\"access_code\":${jq(u.access_code)},\"user_type\":${jq(u.user_type)},\"is_active\":${bool_str(u.is_active)},\"created_at\":${jq(u.created_at)},\"last_login\":${jq(u.last_login)}}"
+}
+
+fn activity_json(a: Activity) -> str {
+    "{\"id\":${a.id},\"user_id\":${a.user_id},\"target_user_id\":${a.target_user_id},\"action\":${jq(a.action)},\"details\":${jq(a.details)},\"ip_address\":${jq(a.ip_address)},\"created_at\":${jq(a.created_at)}}"
+}
+
+fn audit_json(a: AuditData) -> str {
+    "{\"user_id\":${a.user_id},\"mainshop\":${a.mainshop},\"people\":${a.people},\"bashi\":${a.bashi},\"liquidity\":${num_str(a.liquidity)},\"current_total\":${num_str(a.current_total)},\"previous_amount\":${num_str(a.previous_amount)},\"starting_balance\":${num_str(a.starting_balance)},\"previous_override\":${bool_str(a.previous_override)},\"starting_override\":${bool_str(a.starting_override)},\"labels\":${a.labels},\"timestamps\":${a.timestamps},\"updated_at\":${jq(a.updated_at)}}"
+}
+
+fn default_audit(user_id: u64) -> AuditData {
+    let mainshop = r#"[{"id":"inv-1","name":"Aurora Display Stock","amount":1245000,"previous_amount":1100000,"starting_balance":900000,"note":"Showroom inventory","pinned":true},{"id":"inv-2","name":"Solar Inverter Batch","amount":860000,"previous_amount":860000,"starting_balance":700000,"note":"Warehouse A","pinned":false}]"#
+    let people = r#"[{"id":"ppl-1","name":"Supplier Credit — Lumina","amount":320000,"previous_amount":280000,"starting_balance":250000,"note":"Due in 14 days","pinned":true}]"#
+    let bashi = r#"[{"id":"cap-1","name":"Operating Capital","amount":2100000,"previous_amount":1950000,"starting_balance":1500000,"note":"Main float","pinned":true}]"#
+    let labels = r#"{"mainshop":"Inventory","people":"People","bashi":"Capital"}"#
+    let stamps = r#"{"saved":"2027-01-01T00:00:00Z"}"#
+    AuditData {
+        user_id,
+        mainshop: mainshop.clone(),
+        people: people.clone(),
+        bashi: bashi.clone(),
+        liquidity: 1245000.0 + 860000.0 + 2100000.0 - 320000.0,
+        current_total: 1245000.0 + 860000.0 + 2100000.0 - 320000.0,
+        previous_amount: 1100000.0 + 860000.0 + 1950000.0 - 280000.0,
+        starting_balance: 900000.0 + 700000.0 + 1500000.0 - 250000.0,
+        labels,
+        timestamps: stamps,
+        updated_at: "2027-01-01T00:00:00Z".clone(),
+    }
+}
+
+fn seed_state() -> AppState {
+    let created = "2027-01-01T00:00:00Z".clone()
+    let st = AppState {
+        next_id: 1000,
+        users: [],
+        audit: [],
+        entities: [],
+        transactions: [],
+        snapshots: [],
+        history: [],
+        backups: [],
+        activity: [],
+        config: [],
+    }
+    st.users.push(User { id: 1, username: "admin".clone(), password_hash: hash_password("admin", "admin123"), access_code: "100001".clone(), user_type: "admin".clone(), is_active: true, created_at: created.clone(), last_login: "".clone() })
+    st.users.push(User { id: 2, username: "amina".clone(), password_hash: hash_password("amina", "amina123"), access_code: "482913".clone(), user_type: "user".clone(), is_active: true, created_at: created.clone(), last_login: "".clone() })
+    st.users.push(User { id: 3, username: "staff".clone(), password_hash: hash_password("staff", "staff123"), access_code: "775210".clone(), user_type: "user".clone(), is_active: true, created_at: created.clone(), last_login: "".clone() })
+    // Admin accounts manage users only and never receive a personal workspace.
+    for u in st.users {
+        if u.user_type != "admin" { st.audit.push(default_audit(u.id)) }
+    }
+    st.entities.push(LedgerEntity { user_id: 2, module: "mainshop".clone(), entity_key: "inv-1".clone(), total: 1245000.0, tx_count: 3, updated_at: created.clone() })
+    st.entities.push(LedgerEntity { user_id: 2, module: "people".clone(), entity_key: "ppl-1".clone(), total: 320000.0, tx_count: 2, updated_at: created.clone() })
+    st.entities.push(LedgerEntity { user_id: 2, module: "bashi".clone(), entity_key: "cap-1".clone(), total: 2100000.0, tx_count: 2, updated_at: created.clone() })
+    st.entities.push(LedgerEntity { user_id: 3, module: "mainshop".clone(), entity_key: "inv-1".clone(), total: 420000.0, tx_count: 1, updated_at: created.clone() })
+    st.transactions.push(LedgerTx { id: 101, user_id: 2, module: "mainshop".clone(), entity_key: "inv-1".clone(), tx_date: "2027-01-01".clone(), description: "Opening stock".clone(), amount: 900000.0, running_total: 900000.0, created_at: created.clone() })
+    st.transactions.push(LedgerTx { id: 102, user_id: 2, module: "mainshop".clone(), entity_key: "inv-1".clone(), tx_date: "2027-01-03".clone(), description: "Restock — Lumina".clone(), amount: 200000.0, running_total: 1100000.0, created_at: created.clone() })
+    st.transactions.push(LedgerTx { id: 103, user_id: 2, module: "mainshop".clone(), entity_key: "inv-1".clone(), tx_date: "2027-01-08".clone(), description: "Showroom sales".clone(), amount: 145000.0, running_total: 1245000.0, created_at: created.clone() })
+    st.transactions.push(LedgerTx { id: 104, user_id: 2, module: "people".clone(), entity_key: "ppl-1".clone(), tx_date: "2027-01-02".clone(), description: "Opening payable".clone(), amount: 250000.0, running_total: 250000.0, created_at: created.clone() })
+    st.transactions.push(LedgerTx { id: 105, user_id: 2, module: "people".clone(), entity_key: "ppl-1".clone(), tx_date: "2027-01-09".clone(), description: "Invoice — Lumina".clone(), amount: 70000.0, running_total: 320000.0, created_at: created.clone() })
+    st.transactions.push(LedgerTx { id: 106, user_id: 2, module: "bashi".clone(), entity_key: "cap-1".clone(), tx_date: "2027-01-01".clone(), description: "Opening float".clone(), amount: 1500000.0, running_total: 1500000.0, created_at: created.clone() })
+    st.transactions.push(LedgerTx { id: 107, user_id: 2, module: "bashi".clone(), entity_key: "cap-1".clone(), tx_date: "2027-01-05".clone(), description: "Capital injection".clone(), amount: 600000.0, running_total: 2100000.0, created_at: created.clone() })
+    st.transactions.push(LedgerTx { id: 108, user_id: 3, module: "mainshop".clone(), entity_key: "inv-1".clone(), tx_date: "2027-01-04".clone(), description: "Opening stock".clone(), amount: 420000.0, running_total: 420000.0, created_at: created.clone() })
+    st.snapshots.push(Snapshot { id: 201, user_id: 2, data: audit_json(default_audit(2)), current_total: 3885000.0, note: "New year baseline".clone(), created_at: created.clone() })
+    st.snapshots.push(Snapshot { id: 202, user_id: 3, data: audit_json(default_audit(3)), current_total: 3885000.0, note: "Staff baseline".clone(), created_at: created.clone() })
+    st.history.push(HistoryEntry { id: 301, user_id: 2, data: r#"{"mainshop":[],"people":[],"bashi":[]}"#.clone(), ledger: r#"{"mainshop":3,"people":2,"bashi":2}"#.clone(), grand_total: 3885000.0, daily_profit: 255000.0, created_at: created.clone() })
+    st.config.push(ConfigRow { key: "total".clone(), label: "Net Worth".clone(), formula: "mainshop + bashi - people".clone() })
+    st.config.push(ConfigRow { key: "liquidity".clone(), label: "Liquidity".clone(), formula: "mainshop + bashi - people".clone() })
+    st.config.push(ConfigRow { key: "daily_profit".clone(), label: "Daily Profit".clone(), formula: "current_total - previous_amount".clone() })
+    st.activity.push(Activity { id: 401, user_id: 1, target_user_id: 0, action: "seed".clone(), details: "Seeded demo workspace".clone(), ip_address: "127.0.0.1".clone(), created_at: created.clone() })
+    st
+}
+
+fn state_file() -> str { "data/state.json".clone() }
+
+fn load_state() -> AppState needs { std.sys.Fs } {
+    let path = state_file()
+    let exists: bool = std.sys.Fs.exists(path) ?? false
+    if exists {
+        let text: str = std.sys.Fs.read_text(path) ?? ""
+        if text.len() > 0 {
+            let decoded: Option<AppState> = try { .Some(std.json.decode<AppState>(text)?) } catch { std.json.Bad { .. } => .None }
+            if decoded is .Some(v) { return v }
+        }
+    }
+    let seeded = seed_state()
+    save_state(seeded)
+    seeded
+}
+
+fn save_state(st: AppState) needs { std.sys.Fs } {
+    std.sys.Fs.make_dir_all("data") ?? ()
+    let text = std.json.encode(st)
+    std.sys.Fs.write_atomic(state_file(), std.bytes.of_str(text)) ?? ()
+}
+
+fn next_id(mut st: AppState) -> u64 {
+    let id = st.next_id
+    st.next_id += 1
+    id
+}
+
+fn find_user_index(st: AppState, id: u64) -> Option<u64> {
+    let i: u64 = 0
+    while i < st.users.len() {
+        if st.users[i].id == id { return .Some(i) }
+        i += 1
+    }
+    .None
+}
+
+fn find_user_by_name(st: AppState, name: str) -> Option<User> {
+    for u in st.users {
+        if u.username == name { return .Some(u.clone()) }
+    }
+    .None
+}
+
+fn find_audit_index(st: AppState, user_id: u64) -> Option<u64> {
+    let i: u64 = 0
+    while i < st.audit.len() {
+        if st.audit[i].user_id == user_id { return .Some(i) }
+        i += 1
+    }
+    .None
+}
+
+fn ensure_audit(mut st: AppState, user_id: u64) -> u64 {
+    if find_audit_index(st, user_id) is .Some(i) { return i }
+    let idx = st.audit.len()
+    st.audit.push(default_audit(user_id))
+    idx
+}
+
+fn log_activity(mut st: AppState, user_id: u64, target_id: u64, action: str, details: str) needs { std.sys.Clock } {
+    let id = next_id(mut st)
+    st.activity.push(Activity { id, user_id, target_user_id: target_id, action: action.clone(), details: details.clone(), ip_address: "127.0.0.1".clone(), created_at: now_iso() })
+}
+
+// ───────────────────────────── auth / crypto ─────────────────────────────
+
+fn hash_password(username: str, password: str) -> str {
+    let data = std.bytes.of_str("gmc-financepro|$username|$password|blood-v1")
+    let digest = std.crypto.sha256(data)
+    "sha256:${std.enc.hex_str(digest)}"
+}
+
+fn verify_password(username: str, password: str, stored: str) -> bool {
+    if stored == "" { return false }
+    hash_password(username, password) == stored
+}
+
+fn token_secret() -> str {
+    "gmc-financepro-blood-secret-2027-change-me".clone()
+}
+
+fn make_token(u: User) -> str needs { std.sys.Clock } {
+    let now = now_secs()
+    let claims = TokenClaims { sub: u.id, username: u.username.clone(), role: u.user_type.clone(), iss: "gmc-financepro".clone(), aud: "gmc-app".clone(), iat: now, exp: now + 604800 }
+    let payload = std.json.encode(claims)
+    let payload_b64 = std.enc.base64_str(std.bytes.of_str(payload), .UrlNoPad)
+    let header = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+    let signing = "$header.$payload_b64"
+    let sig_bytes = std.crypto.hmac_sha256(std.bytes.of_str(token_secret()), std.bytes.of_str(signing))
+    let sig = std.enc.base64_str(sig_bytes, .UrlNoPad)
+    "$signing.$sig"
+}
+
+fn verify_token(token: str) -> Option<TokenClaims> needs { std.sys.Clock } {
+    let parts = std.text.split(token, ".")
+    if parts.len() != 3 { return .None }
+    let signing = "${parts[0]}.${parts[1]}"
+    let sig_bytes = std.crypto.hmac_sha256(std.bytes.of_str(token_secret()), std.bytes.of_str(signing))
+    let expected = std.text.with_capacity(48)
+    std.enc.push_base64(mut expected, sig_bytes, 32, .UrlNoPad)
+    if expected != parts[2] { return .None }
+    let raw = try {
+        std.enc.base64_decode_vec(std.bytes.of_str(parts[1]), .UrlNoPad)?
+    } catch {
+        std.Malformed { .. } => return .None
+    }
+    let text = std.bytes.to_str(raw) ?? ""
+    let claims = try {
+        std.json.decode<TokenClaims>(text)?
+    } catch {
+        std.json.Bad { .. } => return .None
+    }
+    if claims.iss != "gmc-financepro" || claims.aud != "gmc-app" { return .None }
+    if claims.exp <= now_secs() { return .None }
+    .Some(claims)
+}
+
+fn bearer_token(req: http.Request) -> Option<str> {
+    if req.header("X-Access-Token") is .Some(x) {
+        if x.len() > 0 { return .Some(x.clone()) }
+    }
+    if req.header("Authorization") is .Some(h) {
+        if h.starts_with("Bearer ") { return .Some(h[7..h.len()].clone()) }
+        if h.len() > 0 { return .Some(h.clone()) }
+    }
+    .None
+}
+
+fn current_user(st: AppState, req: http.Request) -> Option<User> needs { std.sys.Clock } {
+    let token = bearer_token(req) ?? ""
+    if token.len() == 0 { return .None }
+    let Some(claims) = verify_token(token) else { return .None }
+    let Some(u) = find_user_index(st, claims.sub) else { return .None }
+    if !st.users[u].is_active { return .None }
+    .Some(st.users[u].clone())
+}
+
+// cursor helpers — never trap on malformed input
+
+fn jstr(raw: str, key: str) -> Option<str> {
+    return try {
+        let c = std.json.Cursor.new(raw)
+        c.opt_str(key)?
+    } catch {
+        std.json.Bad { .. } => .None
+    }
+}
+
+fn jstr_alias(raw: str, key1: str, key2: str) -> Option<str> {
+    if jstr(raw, key1) is .Some(v) { return .Some(v) }
+    jstr(raw, key2)
+}
+
+fn jf64(raw: str, key: str) -> Option<f64> {
+    return try {
+        let c = std.json.Cursor.new(raw)
+        c.opt_f64(key)?
+    } catch {
+        std.json.Bad { .. } => .None
+    }
+}
+
+fn ju64(raw: str, key: str) -> Option<u64> {
+    return try {
+        let c = std.json.Cursor.new(raw)
+        c.opt_u64(key)?
+    } catch {
+        std.json.Bad { .. } => .None
+    }
+}
+
+fn jbool(raw: str, key: str) -> Option<bool> {
+    return try {
+        let c = std.json.Cursor.new(raw)
+        c.opt_bool(key)?
+    } catch {
+        std.json.Bad { .. } => .None
+    }
+}
+
+fn jraw(raw: str, key: str) -> Option<str> {
+    return try {
+        let c = std.json.Cursor.new(raw)
+        let Some(f) = c.opt_field(key)? else { return .None }
+        let bytes: [u8] = f.raw()?
+        Option.Some(std.bytes.to_str(bytes)?)
+    } catch {
+        std.json.Bad { .. } => .None
+        std.Malformed { .. } => .None
+    }
+}
+
+fn jraw_alias(raw: str, key1: str, key2: str) -> Option<str> {
+    if jraw(raw, key1) is .Some(v) { return .Some(v) }
+    jraw(raw, key2)
+}
+
+fn parse_u64_str(s: str) -> Option<u64> {
+    return try { Option.Some(std.text.parse_u64(s)?) } catch { _ => Option<u64>.None }
+}
+
+fn apply_audit_json(mut a: AuditData, raw: str) needs { std.sys.Clock } {
+    if jraw(raw, "mainshop") is .Some(v) { a.mainshop = v }
+    if jraw(raw, "people") is .Some(v) { a.people = v }
+    if jraw(raw, "bashi") is .Some(v) { a.bashi = v }
+    if jraw(raw, "labels") is .Some(v) { a.labels = v }
+    if jraw(raw, "timestamps") is .Some(v) { a.timestamps = v }
+    if jf64(raw, "liquidity") is .Some(v) { a.liquidity = v }
+    if jf64(raw, "current_total") is .Some(v) { a.current_total = v }
+    if jf64(raw, "previous_amount") is .Some(v) { a.previous_amount = v }
+    if jf64(raw, "starting_balance") is .Some(v) { a.starting_balance = v }
+    if jbool(raw, "previous_override") is .Some(v) { a.previous_override = v }
+    if jbool(raw, "starting_override") is .Some(v) { a.starting_override = v }
+    a.updated_at = now_iso()
+}
