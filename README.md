@@ -51,42 +51,52 @@ GitHub repository: **https://github.com/smithviz/financepro-blood**
 | User  | `amina`  | `amina123` | `482913`    |
 | User  | `staff`  | `staff123` | `775210`    |
 
-The login screen has one-tap demo chips that fill these credentials. Admin accounts
-are management-only: `admin` lands on `/admin`, has no personal dashboard, ledger,
-snapshots, history or backups, and personal workspace API endpoints reject admin
-accounts with "Admin accounts manage users and do not have a personal workspace".
-The seeded demo workspace (items, ledger entries, snapshot, history) belongs to the
-normal users (`amina` and `staff`).
+Admin accounts are management-only: `admin` lands on `/admin`, has no personal
+dashboard, ledger, snapshots, history or backups, and personal workspace API
+endpoints reject admin accounts with "Admin accounts manage users and do not have
+a personal workspace". The seeded demo workspace (items, ledger entries, snapshot,
+history) belongs to the normal users (`amina` and `staff`).
 
 ## Feature tour
 
-- **Auth:** password or access-code sign-in, 7-day tokens, `/setup` server address with
-  live connection test, change-password dialog, sign-out.
-- **Dashboard:** Inventory / People / Capital / History tabs with URL `?tab=` sync,
-  per-tab scroll restore, KPI cards (net worth, liquidity, daily profit, growth),
-  sparkline, composition donut, pinned items, item editor, context menus.
-  **Starting balance / Previous total overrides:** displayed with `Locked / 2x to Edit`;
-  double-clicking Starting Balance asks for the account password via
+- **Auth:** centered glass login card with **LOGIN** (username + password) and
+  **QUICK ACCESS** (6-digit access code) tabs, show/hide toggles, 7-day tokens,
+  `/setup` server address with live connection test, change-password dialog,
+  sign-out and light/dark toggle.
+- **Dashboard:** one compact Aurora shell mirroring the original live workflow:
+  sticky header (brand, save, theme, settings, sign-out), online status bar, hero
+  **TOTAL** card with a three-account distribution bar and active item count,
+  four KPI cards (**Starting**, **Previous total**, **Monthly profit**,
+  **Daily profits**), **POS / People / Bashi** section tabs synced to `?tab=`
+  with per-tab scroll restore, entity cards showing amount, share progress, pin
+  and context menu, add/edit item modal, and a fixed bottom tabbar
+  (`POS · PEOPLE · BASHI · HISTORY`). Pinned items sort first.
+  **Starting balance / Previous total overrides:** displayed with `Locked /
+2x to Edit`; double-clicking Starting Balance asks for the account password via
   `POST /api/auth/verify-password/` to unlock it, then a second double-click prompts
   for the new value. Previous total double-click prompts directly. Overrides are
   persisted server-side with `previous_override` / `starting_override` flags and drive
-  Daily Profit and Growth vs Start until new data is imported or restored.
-- **Entity ledgers:** `/:module/:id` route with transactions, date-ordered running
-  totals recalculated on load, edit/delete, delete-all, filter, CSV/JSON export.
-- **Archive & history:** snapshot save/view/restore/delete; history save/list/restore
-  with offline queue fallback and local cache refresh.
-- **Admin console (`/admin`):** overview, user management (add/delete/toggle/reset
-  password; admin rows are marked "management only" and have no data actions),
-  per-user data viewer/import/export (normal users only), all snapshots (view-only
-  for admin), export, backups (target normal users only; admin lists all backups),
-  system config formulas, activity log. Admin sidebar, mobile dock, command palette,
-  profile menu and account modal expose only management actions — never personal
-  dashboard/Save snapshot/Sync now/Net worth controls.
+  Daily Profit until new data is imported or restored.
+- **Entity ledgers:** full-screen `/:module/:id` sub-view (header and tabbar hidden,
+  matching the original detail screen) with a gradient balance hero, balance card,
+  filter box, transaction rows with edit/delete, add transaction via the floating
+  `+` button modal, delete-all, and CSV/JSON export; running totals recalculate in
+  date order on load.
+- **Archive & history (`?tab=history`):** combined archive list of snapshots and
+  history entries, save snapshot / save history modals, inspect/restore/delete via
+  row menu, offline queue fallback for history saves, and server cache refresh.
+- **Admin console (`/admin`):** header-only management console (no personal
+  tabbar) with tabs for overview, users, snapshots, data import/export, backups,
+  config and activity. User rows for admins are marked "management only" and have
+  no data actions; data import/export and backup targets exclude admin accounts;
+  all-snapshots view is view-only.
 - **Offline awareness:** status pill + offline bar with Retry, cached dashboard,
   snapshots, history and ledger pages in `localStorage`, pending history sync queue
   replayed on reconnect.
-- **Extras:** command palette (`Ctrl/⌘ K` or `/`), responsive sidebar + mobile dock,
-  dark/light themes, toast notifications, keyboard-friendly modals.
+- **Motion & visual layer:** ambient star field and glow blobs, glass surfaces,
+  gradient hero with sheen, staggered card entrances, count-up numbers, button
+  ripples, hover lifts, animated modal/toast transitions, and a
+  `prefers-reduced-motion` fallback. Light and dark themes are both supported.
 
 ## API surface
 
@@ -109,17 +119,22 @@ Admin: `/api/admin/overview/`, `users/`, `user/{id}/data/`, `user/{id}/snapshots
 ## Verification notes
 
 - `blood check` passes; `blood build --dev -o financepro` succeeds.
-- API checks passed against the live server, including: admin personal endpoints
-  (`data/load`, ledger, snapshots, history) rejected; admin user data/export/import
-  endpoints reject admin targets; admin backup creation requires a non-admin target;
-  normal-user data/ledger/snapshot/history and override persistence work.
-- Obscura headless browser flows verified on clean seed: admin login lands on `/admin`,
-  `/dashboard` and ledger routes redirect to `/admin`, admin console all 7 tabs,
-  admin sidebar/dock/profile/account modal hide personal workspace controls, user
-  table admin row "management only" with no data actions, data/import/export and
-  backup selectors exclude admin, admin snapshots are view-only, normal user (`amina`)
-  dashboard + all tabs, Starting Balance password gate (wrong password denied, right
-  password unlocks, second double-click applies override), Previous Total override,
-  override persistence across reload and Daily Profit recalculation. Zero browser
-  console/page errors.
-- Public URL verified end-to-end (HTML, assets, login API, authed dashboard).
+- API regression (`api-full.py`) passed **122/122** on a clean seed.
+- Obscura browser regression on the new shell (`ui-verify.cjs`) passed **67/67**:
+  login/setup/quick-access flows, admin management-only menu + account modal,
+  admin route guards, all 7 admin tabs, user/snapshot/data/backup rules, Starting
+  Balance password gate (wrong password denied, right password unlocks, second
+  double-click applies override), Previous Total override, persistence across
+  reload, Daily Profit recalculation, all dashboard tabs, archive row save/actions,
+  ledger navigation + add-transaction modal, `/setup` route, zero console/page
+  errors.
+- Mobile regression (`mobile-check.cjs`, 390×844) passed **28/28**: no horizontal
+  overflow on login, admin tabs, dashboard tabs, history archive and ledger; tabbar
+  and FAB visible; header/tabbar hidden on ledger; admin logout returns to login.
+- Public tunnel check (`public-check.cjs`) passed **7/7** against
+  `https://via-posing-acquire-roughly.trycloudflare.com` (admin + user flows,
+  zero console errors).
+- Screenshot review covered login (password + quick access, mobile), dashboard
+  dark/light + mobile, history dark/light + mobile, ledger desktop/mobile + add
+  modal, setup, and admin overview/users/data/backups; the ambient particle layer
+  was reworked to explicit radial dots after Obscura tiled/mask artifacts.

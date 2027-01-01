@@ -42,6 +42,7 @@ import {
   bus,
   cacheSnapshotState,
   pinnedList,
+  initials,
 } from "./core.js";
 
 const TAB_META = {
@@ -90,9 +91,7 @@ export function computeMetrics(audit) {
     sumItemsOf(a.mainshop, "starting_balance") +
     sumItemsOf(a.bashi, "starting_balance") -
     sumItemsOf(a.people, "starting_balance");
-  const prev = a.previous_override
-    ? Number(a.previous_amount) || 0
-    : prevSum;
+  const prev = a.previous_override ? Number(a.previous_amount) || 0 : prevSum;
   const start = a.starting_override
     ? Number(a.starting_balance) || 0
     : startSum;
@@ -709,10 +708,58 @@ export function openSaveHistoryModal(onDone) {
 }
 
 // ── dashboard page ────────────────────────────────────────────────────────
+// ── dashboard page ────────────────────────────────────────────────────────
+const shownValues = new Map();
+
+function prefersReduced() {
+  return Boolean(
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+}
+
+function runCountUps(root) {
+  if (!root) return;
+  $$("[data-count]", root).forEach((el) => {
+    const target = Number(el.dataset.count);
+    if (!Number.isFinite(target)) return;
+    const mode = el.dataset.countMode || "money";
+    const fmt = (v) =>
+      mode === "signed"
+        ? fmtSigned(v)
+        : mode === "pct"
+          ? `${v >= 0 ? "+" : ""}${Math.abs(v).toFixed(1)}%`
+          : mode === "int"
+            ? Math.round(v).toLocaleString("en-NG")
+            : fmtMoney(v);
+    if (prefersReduced()) {
+      el.textContent = fmt(target);
+      return;
+    }
+    const key = el.dataset.countKey || el.textContent;
+    const from = shownValues.has(key) ? shownValues.get(key) : 0;
+    shownValues.set(key, target);
+    if (Math.abs(target - from) < 0.005) {
+      el.textContent = fmt(target);
+      return;
+    }
+    const dur = 900;
+    const start = performance.now();
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / dur);
+      el.textContent = fmt(from + (target - from) * ease(p));
+      if (p < 1) requestAnimationFrame(tick);
+      else el.textContent = fmt(target);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 export function renderDashboard(main, ctx = {}) {
   const { navigate, query } = ctx;
   let tab = currentTabFromQuery(query);
-  const page = h(`<div class="page page-enter"></div>`);
+  const page = h(`<div class="fp-page"></div>`);
   main.innerHTML = "";
   main.appendChild(page);
   let unsubs = [];
@@ -750,181 +797,126 @@ export function renderDashboard(main, ctx = {}) {
   function maybeLoadConfig() {
     ensureConfig().then((rows) => {
       configRows = rows || [];
-      const el = $("#formula-chips", page);
-      if (el) {
-        el.innerHTML = (
-          configRows.length
-            ? configRows
-            : [
-                {
-                  key: "total",
-                  label: "Net Worth",
-                  formula: "mainshop + bashi - people",
-                },
-              ]
-        )
-          .map(
-            (r) =>
-              `<span class="formula-chip" title="${esc(r.label)}"><span class="faint">${esc(r.label)}</span> = ${esc(r.formula || "—")}</span>`,
-          )
-          .join("");
-      }
     });
   }
 
-  function kpiAndSide() {
-    const m = computeMetrics(S.audit);
-    const deltaClass = m.daily > 0 ? "up" : m.daily < 0 ? "down" : "flat";
-    const growthClass = m.growth > 0 ? "up" : m.growth < 0 ? "down" : "flat";
-    const series = trendSeries();
-    const a_override_prev = Boolean(S.audit && S.audit.previous_override);
-    const denom = Math.max(1, Math.abs(m.ms) + Math.abs(m.bs) + Math.abs(m.pp));
-    const p1 = (Math.abs(m.ms) / denom) * 100,
-      p2 = p1 + (Math.abs(m.bs) / denom) * 100;
-    const donut = `conic-gradient(#7c5cff 0 ${p1.toFixed(1)}%, #00d4a6 ${p1.toFixed(1)}% ${p2.toFixed(1)}%, #ff5c9d ${p2.toFixed(1)}% 100%)`;
-    const startLocked = !overrideUnlocked;
-    const overrideRow = `
-      <div class="kpi-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-6px">
-        <div class="kpi-card" data-kpi-override="starting" role="button" tabindex="0" title="Double-click to edit Starting Balance" style="cursor:pointer">
-          <div class="kpi-top"><div class="kpi-label">Starting balance</div><div class="kpi-ico">${icon(startLocked ? "lock" : "unlock")}</div></div>
-          <div class="kpi-value">${fmtMoney(m.start)}</div>
-          <div class="kpi-foot">
-            <span class="kpi-delta ${startLocked ? "flat" : "up"}">${startLocked ? "Locked" : "Unlocked"}</span>
-            <span>2x to Edit</span>
-          </div>
-        </div>
-        <div class="kpi-card" data-kpi-override="previous" role="button" tabindex="0" title="Double-click to edit Previous Total" style="cursor:pointer">
-          <div class="kpi-top"><div class="kpi-label">Previous total</div><div class="kpi-ico">${icon("history")}</div></div>
-          <div class="kpi-value">${fmtMoney(m.prev)}</div>
-          <div class="kpi-foot">
-            <span class="kpi-delta flat">${a_override_prev ? "Manual override" : "Last finalized"}</span>
-            <span>2x to Edit</span>
-          </div>
-        </div>
-      </div>`;
-    return `
-      <div id="kpi-wrap">
-      <div class="kpi-grid">
-        <div class="kpi-card hero">
-          <div class="kpi-top"><div class="kpi-label">Net worth</div><div class="kpi-ico">${icon("sparkles")}</div></div>
-          <div class="kpi-value">${fmtMoney(m.current)}</div>
-          ${sparklineSvg(series)}
-          <div class="kpi-foot">
-            <span class="kpi-delta ${deltaClass}">${icon(m.daily >= 0 ? "arrowUp" : "arrowDown", "sm")} ${fmtSigned(m.daily)}</span>
-            <span>vs previous ${fmtMoney(m.prev)}</span>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-top"><div class="kpi-label">Liquidity</div><div class="kpi-ico">${icon("wallet")}</div></div>
-          <div class="kpi-value">${fmtMoney(m.current)}</div>
-          <div class="kpi-foot"><span class="chip ok">${icon("layers", "sm")} live</span><span>Inventory + Capital − People</span></div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-top"><div class="kpi-label">Daily profit</div><div class="kpi-ico">${icon("trending")}</div></div>
-          <div class="kpi-value" style="color:${m.daily >= 0 ? "var(--ok)" : "#ff8fa1"}">${fmtSigned(m.daily)}</div>
-          <div class="kpi-foot"><span class="kpi-delta ${deltaClass}">${m.dayPct >= 0 ? "+" : ""}${m.dayPct.toFixed(1)}%</span><span>day over day</span></div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-top"><div class="kpi-label">Growth vs start</div><div class="kpi-ico">${icon("flame")}</div></div>
-          <div class="kpi-value">${m.growth >= 0 ? "+" : ""}${m.growth.toFixed(1)}%</div>
-          <div class="kpi-foot"><span class="kpi-delta ${growthClass}">${icon(m.growth >= 0 ? "arrowUp" : "arrowDown", "sm")} ${fmtMoney(m.current - m.start)}</span><span>from ${fmtMoney(m.start)}</span></div>
-        </div>
-      </div>
-      ${overrideRow}
-      </div>`;
-  }
-
-  function sidePanel() {
+  // ── hero + KPI ──────────────────────────────────────────────────────────
+  function heroHtml() {
     const m = computeMetrics(S.audit);
     const denom = Math.max(1, Math.abs(m.ms) + Math.abs(m.bs) + Math.abs(m.pp));
-    const p1 = (Math.abs(m.ms) / denom) * 100,
-      p2 = p1 + (Math.abs(m.bs) / denom) * 100;
-    const donut = `conic-gradient(#7c5cff 0 ${p1.toFixed(1)}%, #00d4a6 ${p1.toFixed(1)}% ${p2.toFixed(1)}%, #ff5c9d ${p2.toFixed(1)}% 100%)`;
-    const pendingCount = (S.pending || []).length;
-    return `
-      <div class="panel side-panel">
-        <div class="panel-head" style="margin-bottom:14px">
-          <div><div class="panel-title">${icon("layers", "sm")} Composition</div><div class="panel-sub">How your balance is built</div></div>
-        </div>
-        <div class="donut-wrap">
-          <div class="donut" style="background:${donut}"><div class="donut-center"><div>${fmtMoney(m.current, { compact: true })}<small>net worth</small></div></div></div>
-          <div class="legend">
-            <div class="legend-row"><span class="swatch" style="background:#7c5cff"></span><span class="lname">Inventory</span><span class="lval">${fmtMoney(m.ms, { compact: true })}</span></div>
-            <div class="legend-row"><span class="swatch" style="background:#00d4a6"></span><span class="lname">Capital</span><span class="lval">${fmtMoney(m.bs, { compact: true })}</span></div>
-            <div class="legend-row"><span class="swatch" style="background:#ff5c9d"></span><span class="lname">People</span><span class="lval">${fmtMoney(m.pp, { compact: true })}</span></div>
-            <div class="divider" style="margin:4px 0"></div>
-            <div class="legend-row"><span class="lname">Items tracked</span><span class="lval">${MODULE_KEYS.reduce((n, k) => n + (S.audit[k] || []).length, 0)}</span></div>
-          </div>
-        </div>
-        <div id="formula-chips" class="row wrap gap-sm" style="margin-top:14px">
-          ${(configRows || [{ key: "total", label: "Net Worth", formula: "mainshop + bashi - people" }]).map((r) => `<span class="formula-chip"><span class="faint">${esc(r.label)}</span> = ${esc(r.formula || "—")}</span>`).join("")}
-        </div>
-      </div>
-      <div class="panel side-panel">
-        <div class="panel-head" style="margin-bottom:12px">
-          <div><div class="panel-title">${icon(S.online ? "wifi" : "wifiOff", "sm")} Sync &amp; offline</div><div class="panel-sub">${S.online ? "Connected to server" : "Working from local cache"}</div></div>
-          <span class="status-pill ${S.online ? "live" : "offline"}"><span class="dot ${S.online ? "pulse" : ""}"></span>${S.online ? "Online" : "Offline"}</span>
-        </div>
-        <div class="sync-card">
-          <strong>${pendingCount ? `${pendingCount} pending histor${pendingCount === 1 ? "y" : "ies"}` : "Everything is synced"}</strong>
-          <p>Last sync: ${S.lastSync ? timeAgo(S.lastSync) : "not yet"} · ${S.snapshots.length} snapshots · ${S.history.length} history entries cached.</p>
-          <div class="progress"><span style="width:${pendingCount ? Math.max(12, 100 - pendingCount * 15) : 100}%"></span></div>
-          <div class="row gap-sm wrap" style="margin-top:2px">
-            <button class="btn btn-soft btn-sm" data-sync-now ${pendingCount === 0 && !S.online ? "disabled" : ""}>${icon("refresh", "sm")} Sync Now</button>
-            <button class="btn btn-sm" data-save-snap>${icon("save", "sm")} Snapshot</button>
-          </div>
-        </div>
-      </div>
-      <div class="panel side-panel">
-        <div class="panel-head" style="margin-bottom:12px">
-          <div><div class="panel-title">${icon("sparkles", "sm")} Quick actions</div><div class="panel-sub">Tools &amp; data portability</div></div>
-        </div>
-        <div class="stack" style="gap:8px">
-          <button class="btn btn-soft" data-save-hist style="justify-content:flex-start">${icon("history", "sm")} Save history entry</button>
-          <button class="btn" data-export style="justify-content:flex-start">${icon("download", "sm")} Export my data (JSON)</button>
-          <button class="btn" data-import style="justify-content:flex-start">${icon("upload", "sm")} Import from JSON</button>
-          <button class="btn" data-open-backups style="justify-content:flex-start">${icon("database", "sm")} Server backups</button>
-        </div>
-      </div>`;
-  }
-
-  function itemCard(module, it, index) {
-    const meta = MODULES[module];
-    const pinned = isPinned(module, it.id) || it.pinned;
-    const delta = (Number(it.amount) || 0) - (Number(it.previous_amount) || 0);
-    const deltaCls = delta > 0 ? "up" : delta < 0 ? "down" : "";
-    const ent = (S.entities || []).find(
-      (e) => e.module === module && String(e.entity_key) === String(it.id),
+    const p1 = (Math.abs(m.ms) / denom) * 100;
+    const p2 = (Math.abs(m.bs) / denom) * 100;
+    const p3 = (Math.abs(m.pp) / denom) * 100;
+    const count = MODULE_KEYS.reduce(
+      (n, k) => n + ((S.audit && S.audit[k]) || []).length,
+      0,
     );
-    return `<article class="item-card ${module} ${pinned ? "pinned" : ""}" data-item="${esc(it.id)}" data-module="${module}" style="--i:${index}" tabindex="0" role="button" aria-label="${esc(it.name)} ledger">
-      <span class="item-stripe"></span>
-      <div class="item-top">
-        <div class="item-name">${esc(it.name)} ${pinned ? `<span class="pin-icon" title="Pinned">${icon("pin", "sm")}</span>` : ""}</div>
-        <button class="icon-btn sm" data-menu title="More actions" aria-label="More actions">${icon("more", "sm")}</button>
+    return `<section class="fp-hero" aria-label="Total balance">
+      <div class="fp-hero-noise" aria-hidden="true"></div>
+      <div class="fp-hero-glow fp-hero-glow-a" aria-hidden="true"></div>
+      <div class="fp-hero-glow fp-hero-glow-b" aria-hidden="true"></div>
+      <div class="fp-hero-sheen" aria-hidden="true"></div>
+      <div class="fp-hero-label"><span class="fp-hero-label-ico">${icon("check", "sm")}</span> TOTAL</div>
+      <div class="fp-hero-amount" data-count-key="total" data-count="${m.current}" data-count-mode="money">${fmtMoney(m.current)}</div>
+      <div class="fp-hero-dist" aria-hidden="true">
+        <span class="fp-dist-seg seg-1" style="--w:${p1.toFixed(2)}%"></span>
+        <span class="fp-dist-seg seg-2" style="--w:${p2.toFixed(2)}%"></span>
+        <span class="fp-dist-seg seg-3" style="--w:${p3.toFixed(2)}%"></span>
       </div>
-      <div class="item-note">${it.note ? esc(it.note) : '<span class="faint">No note</span>'}</div>
-      <div class="item-amount">${fmtMoney(it.amount)}</div>
-      <div class="item-meta">
-        <span class="delta ${deltaCls}">${delta === 0 ? "—" : `${delta > 0 ? "▲" : "▼"} ${fmtSigned(delta)}`} <span class="faint">vs prev</span></span>
-        <span>Start ${fmtMoney(it.starting_balance)}</span>
+      <div class="fp-hero-caption">DISTRIBUTION ACROSS 3 ACCOUNTS</div>
+      <div class="fp-hero-active"><span class="fp-hero-active-dot"></span> ACTIVE: <strong>${count} Items</strong></div>
+    </section>`;
+  }
+
+  function kpiHtml() {
+    const m = computeMetrics(S.audit);
+    const a = S.audit || {};
+    const startLocked = !overrideUnlocked;
+    const prevOverride = Boolean(a.previous_override);
+    const dayPct = Number.isFinite(m.dayPct) ? m.dayPct : 0;
+    const dayUp = dayPct >= 0;
+    return `<div id="kpi-wrap" class="fp-kpis">
+      <div class="fp-kpi fp-kpi-start" data-kpi-override="starting" role="button" tabindex="0" title="Double-click to edit Starting Balance">
+        <div class="fp-kpi-main">
+          <div class="fp-kpi-label">STARTING</div>
+          <div class="fp-kpi-value" data-count-key="start" data-count="${m.start}" data-count-mode="money">${fmtMoney(m.start)}</div>
+          <div class="fp-kpi-foot">
+            <span class="fp-kpi-badge ${startLocked ? "flat" : "up"}">${startLocked ? "Locked" : "Unlocked"}</span>
+            <span class="fp-kpi-hint">2x to Edit</span>
+          </div>
+        </div>
+        <div class="fp-kpi-ico violet">${icon(startLocked ? "lock" : "unlock", "sm")}</div>
       </div>
-      <div class="item-meta" style="margin-top:4px">
-        <span>Ledger ${ent ? `<strong class="mono">${fmtMoney(ent.total)}</strong> · ${ent.tx_count} tx` : '<span class="faint">no entries yet</span>'}</span>
+      <div class="fp-kpi fp-kpi-prev" data-kpi-override="previous" role="button" tabindex="0" title="Double-click to edit Previous Total">
+        <div class="fp-kpi-main">
+          <div class="fp-kpi-label">PREVIOUS TOTAL</div>
+          <div class="fp-kpi-value" data-count-key="prev" data-count="${m.prev}" data-count-mode="money">${fmtMoney(m.prev)}</div>
+          <div class="fp-kpi-foot">
+            <span class="fp-kpi-badge flat">${prevOverride ? "Manual override" : "Last Finalize"}</span>
+            <span class="fp-kpi-hint">2x to Edit</span>
+          </div>
+        </div>
+        <div class="fp-kpi-ico cyan">${icon("clock", "sm")}</div>
       </div>
-      <div class="item-actions">
-        <button class="btn btn-soft btn-sm" data-open-ledger>${icon("layers", "sm")} Open ledger ${icon("chevronRight", "sm")}</button>
-        <span class="spacer"></span>
-        <button class="icon-btn sm ${pinned ? "accent" : ""}" data-pin title="${pinned ? "Unpin" : "Pin"}" aria-label="Pin or unpin">${icon("pin", "sm")}</button>
-        <button class="icon-btn sm" data-edit title="Edit" aria-label="Edit item">${icon("edit", "sm")}</button>
-        <button class="icon-btn sm danger" data-del title="Delete" aria-label="Delete item">${icon("trash", "sm")}</button>
+      <div class="fp-kpi fp-kpi-month" data-kpi="monthly">
+        <div class="fp-kpi-main">
+          <div class="fp-kpi-label">MONTHLY PROFIT</div>
+          <div class="fp-kpi-value" data-count-key="monthly" data-count="${m.daily}" data-count-mode="money">${fmtMoney(m.daily)}</div>
+          <div class="fp-kpi-foot">
+            <span class="fp-kpi-badge ${dayUp ? "up" : "down"}">${dayUp ? "▲" : "▼"} ${Math.abs(dayPct).toFixed(1)}%</span>
+          </div>
+        </div>
+        <div class="fp-kpi-ico pink">${icon("trending", "sm")}</div>
+      </div>
+      <div class="fp-kpi fp-kpi-day" data-kpi="daily">
+        <div class="fp-kpi-main">
+          <div class="fp-kpi-label">DAILY PROFITS</div>
+          <div class="fp-kpi-value" data-count-key="daily" data-count="${m.daily}" data-count-mode="money">${fmtMoney(m.daily)}</div>
+          <div class="fp-kpi-foot">
+            <span class="fp-kpi-badge ${dayUp ? "up" : "down"}">${dayUp ? "▲" : "▼"} ${Math.abs(dayPct).toFixed(1)}%</span>
+          </div>
+        </div>
+        <div class="fp-kpi-ico green">${icon("sparkles", "sm")}</div>
+      </div>
+    </div>`;
+  }
+
+  // ── entity cards ────────────────────────────────────────────────────────
+  const SECTION_LABEL = {
+    mainshop: "POS & CASH",
+    people: "PEOPLE MONEY",
+    bashi: "BASHI",
+  };
+
+  function itemCard(module, it, index, totalAbs) {
+    const pinned = isPinned(module, it.id) || it.pinned;
+    const amount = Number(it.amount) || 0;
+    const pct = totalAbs > 0 ? (amount / totalAbs) * 100 : 0;
+    const sub =
+      Math.abs(amount) < 0.005
+        ? "No activity"
+        : `${pct < 0 ? "-" : ""}${Math.abs(pct).toFixed(1)}% of total`;
+    const pctWidth = Math.max(0, Math.min(100, Math.abs(pct)));
+    return `<article class="fp-card ${pinned ? "pinned" : ""}" data-item="${esc(it.id)}" data-module="${module}" style="--i:${index}" tabindex="0" role="button" aria-label="${esc(it.name)} ledger" title="${esc(it.note || it.name)}">
+      <span class="fp-card-accent"></span>
+      <div class="fp-card-top">
+        <div class="fp-card-avatar">${esc(initials(it.name) || "?")}</div>
+        <div class="fp-card-main">
+          <div class="fp-card-name">${esc(it.name)} ${pinned ? `<span class="fp-pin" title="Pinned">${icon("pin", "sm")}</span>` : ""}</div>
+          <div class="fp-card-sub">${esc(sub)}</div>
+          <div class="fp-card-progress"><span style="--w:${pctWidth.toFixed(1)}%"></span></div>
+        </div>
+        <button class="fp-card-menu" data-menu title="More actions" aria-label="More actions">${icon("more", "sm")}</button>
+      </div>
+      <div class="fp-card-amount-row">
+        <span class="fp-card-amount" data-count-key="item:${module}:${it.id}" data-count="${amount}" data-count-mode="money">${fmtMoney(amount)}</span>
       </div>
     </article>`;
   }
 
   function moduleTabHtml(module) {
     const meta = MODULES[module];
-    const list = (S.audit[module] || []).slice();
-    const pins = pinnedList();
+    const list = ((S.audit && S.audit[module]) || []).slice();
     list.sort((a, b) => {
       const pa = isPinned(module, a.id) || a.pinned ? 1 : 0;
       const pb = isPinned(module, b.id) || b.pinned ? 1 : 0;
@@ -932,199 +924,133 @@ export function renderDashboard(main, ctx = {}) {
       return String(a.name).localeCompare(String(b.name));
     });
     const total = sumItems(list);
-    return `<section class="panel panel-pad" style="margin-top:18px">
-      <div class="section-head">
-        <div>
-          <div class="section-title"><span class="mark ${module}"></span> ${esc(meta.plural)} <span class="chip">${list.length}</span></div>
-          <div class="section-desc">${esc(meta.desc)} · ${esc(meta.label)} total <strong class="mono" style="color:${meta.color}">${fmtMoney(total)}</strong></div>
+    const totalAbs = list.reduce(
+      (n, it) => n + Math.abs(Number(it.amount) || 0),
+      0,
+    );
+    return `<section class="fp-section" aria-label="${esc(SECTION_LABEL[module] || meta.label)}">
+      <div class="fp-section-head">
+        <div class="fp-section-title">
+          <span class="fp-section-mark ${module}"></span>
+          <span>${esc(SECTION_LABEL[module] || meta.label)}</span>
+          <span class="fp-section-amt" data-count-key="sec:${module}" data-count="${total}" data-count-mode="money">${fmtMoney(total)}</span>
         </div>
-        <div class="row gap-sm wrap">
-          <button class="btn" data-save-snap>${icon("archive", "sm")} Snapshot</button>
-          <button class="btn btn-primary" data-add-item="${module}">${icon("plus", "sm")} Add ${esc(meta.label)} item</button>
-        </div>
+        <span class="fp-section-count">${list.length} Record${list.length === 1 ? "" : "s"}</span>
       </div>
-      <div class="item-grid">
-        ${list.map((it, i) => itemCard(module, it, i)).join("")}
-        <button class="add-card" data-add-item="${module}" style="--i:${list.length}" aria-label="Add ${esc(meta.label)} item">
-          <span class="plus">${icon("plus")}</span><span>Add ${esc(meta.label)} item</span><span class="tiny faint">Swipe a card right to open its ledger</span>
+      <div class="fp-cards">
+        ${list.map((it, i) => itemCard(module, it, i, totalAbs)).join("")}
+        <button class="fp-add" data-add-item="${module}" style="--i:${list.length}" aria-label="Add new record">
+          <span class="fp-add-ico">${icon("plus", "sm")}</span>
+          <span>ADD NEW RECORD</span>
         </button>
       </div>
-      ${list.length === 0 ? `<div class="empty"><div class="empty-ico">${icon(meta.icon, "lg")}</div><div><strong>Nothing here yet</strong><br/><span class="small">Add your first ${esc(meta.label.toLowerCase())} item to start tracking.</span></div></div>` : ""}
     </section>`;
   }
 
-  function archiveCard(snap, index) {
-    const norm = normalizeAudit(parseSnapData(snap.data) || {});
+  // ── archive / history ───────────────────────────────────────────────────
+  function archiveRow(model, index) {
+    const norm = normalizeAudit(parseSnapData(model.data) || {});
     const m = computeMetrics(norm);
     const count = MODULE_KEYS.reduce((n, k) => n + (norm[k] || []).length, 0);
-    return `<article class="archive-card" data-snap="${snap.id}" style="--i:${index}">
-      <div class="archive-head">
-        <div class="archive-ico">${icon("archive", "sm")}</div>
-        <div style="flex:1;min-width:0">
-          <div class="archive-title">${esc(snap.note || `Snapshot #${snap.id}`)}</div>
-          <div class="archive-date">#${snap.id} · ${esc(fmtDate(snap.created_at, true))} · ${timeAgo(snap.created_at)}</div>
+    const date = model.created_at || model.date || "";
+    const delta = Number.isFinite(Number(model.delta))
+      ? Number(model.delta)
+      : Number(model.grand_total ?? model.current_total ?? m.current) - m.prev;
+    const profit = Number.isFinite(Number(model.profit))
+      ? Number(model.profit)
+      : m.daily;
+    const total = Number(model.grand_total ?? model.current_total ?? m.current);
+    const isSnap = model.kind === "snap";
+    const deltaCls = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
+    return `<article class="fp-archive-row ${deltaCls}" ${isSnap ? `data-snap="${model.id}"` : `data-hist="${model.id}"`} style="--i:${index}" tabindex="0" role="button" aria-label="${isSnap ? "Snapshot" : "History entry"} ${esc(model.note || "")}">
+      <div class="fp-archive-ico ${isSnap ? "" : "hist"}">${icon(isSnap ? "history" : "clock", "sm")}</div>
+      <div class="fp-archive-main">
+        <div class="fp-archive-date">${esc(fmtDate(date, true))}</div>
+        <div class="fp-archive-stats">
+          <span class="fp-archive-delta ${deltaCls}">${delta >= 0 ? "▲" : "▼"} ${fmtMoney(Math.abs(delta))}</span>
+          <span class="fp-archive-dot">·</span>
+          <span>${count} Items</span>
+          <span class="fp-archive-dot">·</span>
+          <span class="fp-archive-profit ${profit >= 0 ? "pos" : "neg"}">${fmtSigned(profit)}</span>
+          <span class="fp-archive-tag">${esc(model.note || (isSnap ? "Snapshot" : "History"))}</span>
         </div>
       </div>
-      <div class="row between">
-        <div><div class="tiny faint" style="text-transform:uppercase;letter-spacing:.08em">Net worth</div><div class="archive-total">${fmtMoney(snap.current_total ?? m.current)}</div></div>
-        <div style="text-align:right"><div class="tiny faint">${count} items</div><div class="tiny muted" style="margin-top:3px">In ${fmtMoney(m.ms + m.bs)} · Out ${fmtMoney(m.pp)}</div></div>
-      </div>
-      <div class="archive-actions">
-        <button class="btn btn-sm btn-soft" data-snap-view>${icon("eye", "sm")} View</button>
-        <button class="btn btn-sm" data-snap-restore>${icon("refresh", "sm")} Restore</button>
-        <button class="btn btn-sm btn-danger" data-snap-del>${icon("trash", "sm")}</button>
-      </div>
+      <div class="fp-archive-total" data-count-key="${isSnap ? "snap" : "hist"}:${model.id}" data-count="${total}" data-count-mode="money">${fmtMoney(total)}</div>
+      <button class="fp-card-menu" data-archive-menu title="Archive actions" aria-label="Archive actions">${icon("more", "sm")}</button>
     </article>`;
   }
 
-  function historyCard(entry, index) {
-    const norm = normalizeAudit(parseSnapData(entry.data) || {});
-    const m = computeMetrics(norm);
-    const profit = Number(entry.dailyProfit ?? entry.daily_profit ?? m.daily);
-    return `<article class="archive-card" data-hist="${entry.id}" style="--i:${index}">
-      <div class="archive-head">
-        <div class="archive-ico history">${icon("history", "sm")}</div>
-        <div style="flex:1;min-width:0">
-          <div class="archive-title">${esc(entry.note || `History entry #${entry.id}`)}</div>
-          <div class="archive-date">#${entry.id} · ${esc(fmtDate(entry.created_at, true))} · ${timeAgo(entry.created_at)}</div>
-        </div>
-      </div>
-      <div class="row between">
-        <div><div class="tiny faint" style="text-transform:uppercase;letter-spacing:.08em">Grand total</div><div class="archive-total">${fmtMoney(entry.grand_total ?? m.current)}</div></div>
-        <div style="text-align:right"><div class="tiny faint">Daily profit</div><div class="mono strong" style="color:${profit >= 0 ? "var(--ok)" : "#ff8fa1"};margin-top:3px">${fmtSigned(profit)}</div></div>
-      </div>
-      <div class="archive-actions">
-        <button class="btn btn-sm btn-soft" data-hist-view>${icon("eye", "sm")} View</button>
-        <button class="btn btn-sm" data-hist-restore>${icon("refresh", "sm")} Restore</button>
-      </div>
-    </article>`;
-  }
-
-  function historyTabHtml() {
-    const snaps = (S.snapshots || []).slice();
-    const hist = (S.history || []).slice();
+  function archiveTabHtml() {
+    const snaps = (S.snapshots || []).map((s) => ({ ...s, kind: "snap" }));
+    const hist = (S.history || []).map((e) => ({ ...e, kind: "hist" }));
+    const all = snaps
+      .concat(hist)
+      .sort((a, b) =>
+        String(b.created_at || "").localeCompare(String(a.created_at || "")),
+      );
     const pending = S.pending || [];
     const pendingHtml = pending.length
-      ? `<div class="pending-panel">
-      <div class="row between wrap gap-sm">
-        <strong>${icon("alert", "sm")} ${pending.length} offline histor${pending.length === 1 ? "y" : "ies"} waiting to sync</strong>
-        <button class="btn btn-sm btn-primary" data-sync-now>${icon("refresh", "sm")} Sync Now</button>
-      </div>
-      ${pending
-        .map(
-          (p, i) => `<div class="pending-item">
-        <span class="chip warn">${icon("clock", "sm")} queued</span>
-        <span style="flex:1;min-width:0">${esc(p.note || "Offline entry")} · <span class="mono">${fmtMoney(p.grand_total)}</span></span>
-        <button class="icon-btn sm danger" data-pending-drop="${i}" title="Discard queued entry">${icon("close", "sm")}</button>
-      </div>`,
-        )
-        .join("")}
-    </div>`
+      ? `<div class="fp-pending-panel">
+          <div class="row between wrap gap-sm">
+            <strong>${icon("alert", "sm")} ${pending.length} offline histor${pending.length === 1 ? "y" : "ies"} waiting to sync</strong>
+            <button class="btn btn-sm btn-primary" data-sync-now>${icon("refresh", "sm")} Sync Now</button>
+          </div>
+          ${pending
+            .map(
+              (p, i) => `<div class="fp-pending-row">
+              <span class="chip warn">${icon("clock", "sm")} queued</span>
+              <span style="flex:1;min-width:0">${esc(p.note || "Offline entry")} · <span class="mono">${fmtMoney(p.grand_total)}</span></span>
+              <button class="icon-btn sm danger" data-pending-drop="${i}" title="Discard queued entry">${icon("close", "sm")}</button>
+            </div>`,
+            )
+            .join("")}
+        </div>`
       : "";
-
-    return `<div class="stack" style="gap:18px;margin-top:18px">
+    return `<section class="fp-section fp-archive" aria-label="Archive">
+      <div class="fp-section-head">
+        <div class="fp-section-title">
+          <span class="fp-section-mark history"></span>
+          <span>ARCHIVE</span>
+          <span class="fp-section-amt">${all.length}</span>
+        </div>
+        <div class="fp-archive-actions">
+          <button class="fp-ghost-btn" data-save-hist>${icon("history", "sm")} <span>Save History</span></button>
+          <button class="fp-save-btn" data-save-snap>${icon("save", "sm")} <span>Save Snapshot</span></button>
+        </div>
+      </div>
       ${pendingHtml}
-      <section class="panel panel-pad">
-        <div class="section-head">
-          <div>
-            <div class="section-title"><span class="mark mainshop"></span> Archive · Snapshots <span class="chip">${snaps.length}</span></div>
-            <div class="section-desc">Immutable copies of your whole dashboard. Restore any snapshot to roll back instantly.</div>
-          </div>
-          <div class="row gap-sm wrap">
-            <button class="btn btn-primary" data-save-snap>${icon("save", "sm")} Save snapshot</button>
-          </div>
-        </div>
-        ${
-          snaps.length
-            ? `<div class="history-grid">${snaps.map((s, i) => archiveCard(s, i)).join("")}</div>`
-            : `<div class="empty"><div class="empty-ico">${icon("archive", "lg")}</div><div><strong>No snapshots yet</strong><br/><span class="small">Save your first archive snapshot to capture this moment.</span></div></div>`
-        }
-      </section>
-      <section class="panel panel-pad">
-        <div class="section-head">
-          <div>
-            <div class="section-title"><span class="mark bashi"></span> Saved history <span class="chip">${hist.length}</span></div>
-            <div class="section-desc">User-triggered history entries with grand total, daily profit and ledger counts. Restoring rewrites live data.</div>
-          </div>
-          <div class="row gap-sm wrap">
-            <button class="btn btn-soft" data-save-hist>${icon("history", "sm")} Save history</button>
-          </div>
-        </div>
-        ${
-          hist.length
-            ? `<div class="history-grid">${hist.map((e, i) => historyCard(e, i)).join("")}</div>`
-            : `<div class="empty"><div class="empty-ico">${icon("history", "lg")}</div><div><strong>No history entries</strong><br/><span class="small">Save a history entry to snapshot totals and ledger activity.</span></div></div>`
-        }
-      </section>
-    </div>`;
+      ${
+        all.length
+          ? `<div class="fp-archive-list">${all.map((x, i) => archiveRow(x, i)).join("")}</div>`
+          : `<div class="fp-empty-card">
+              <div class="fp-empty-ico">${icon("archive", "xl")}</div>
+              <strong>No archive records yet</strong>
+              <span>Tap Save to capture a snapshot of your current totals.</span>
+              <button class="fp-save-btn" data-save-snap>${icon("save", "sm")} <span>Save Snapshot</span></button>
+            </div>`
+      }
+    </section>`;
   }
 
   function paint() {
-    const tabList = ["mainshop", "people", "bashi", "history"];
-    const counts = {
-      mainshop: S.audit.mainshop.length,
-      people: S.audit.people.length,
-      bashi: S.audit.bashi.length,
-      history: (S.snapshots || []).length + (S.history || []).length,
-    };
-    page.innerHTML = `${kpiOnlyHtml()}
-      <div class="dash-layout">
-        <div class="dash-main">
-          <div class="tabs" role="tablist" aria-label="Dashboard sections">
-            ${tabList.map((t) => `<button class="tab ${tab === t ? "active" : ""}" data-tab="${t}" role="tab" aria-selected="${tab === t}">${icon(TAB_META[t].icon, "sm")} ${esc(TAB_META[t].label)} <span class="count">${counts[t]}</span></button>`).join("")}
-            <span class="spacer"></span>
-            <button class="btn btn-sm btn-ghost" data-save-snap title="Save archive snapshot">${icon("archive", "sm")}</button>
-          </div>
-          <div id="dash-content">${tab === "history" ? historyTabHtml() : moduleTabHtml(tab)}</div>
-        </div>
-        <aside class="dash-side">${sidePanel()}</aside>
-      </div>`;
+    const isHistory = tab === "history";
+    page.innerHTML = isHistory
+      ? `${archiveTabHtml()}`
+      : `${heroHtml()}${kpiHtml()}${moduleTabHtml(tab)}`;
+    page.classList.remove("page-enter");
+    void page.offsetWidth;
+    page.classList.add("page-enter");
     bind();
+    runCountUps(page);
     maybeLoadConfig();
     bus.emit("dashboard-painted", { tab });
   }
 
-  function kpiOnlyHtml() {
-    const html = kpiAndSide();
-    // kpiAndSide currently includes only KPI grid in its return value before the side panel section
-    return html;
-  }
-
   function rerenderContent() {
-    const holder = $("#dash-content", page);
-    if (!holder) {
-      paint();
-      return;
-    }
-    holder.innerHTML =
-      tab === "history" ? historyTabHtml() : moduleTabHtml(tab);
-    // also update counts + side + kpis lazily by repainting tabs and KPI area
-    const tabsEl = $(".tabs", page);
-    if (tabsEl) {
-      const counts = {
-        mainshop: S.audit.mainshop.length,
-        people: S.audit.people.length,
-        bashi: S.audit.bashi.length,
-        history: (S.snapshots || []).length + (S.history || []).length,
-      };
-      $$("[data-tab]", tabsEl).forEach((btn) => {
-        const t = btn.dataset.tab;
-        btn.classList.toggle("active", t === tab);
-        const c = $(".count", btn);
-        if (c) c.textContent = String(counts[t]);
-      });
-    }
-    const kpiHost = $("#kpi-wrap", page);
-    if (kpiHost) {
-      const tmp = document.createElement("div");
-      tmp.innerHTML = kpiOnlyHtml();
-      const fresh = tmp.firstElementChild;
-      if (fresh && kpiHost.parentNode) kpiHost.parentNode.replaceChild(fresh, kpiHost);
-    }
-    bindOverrides();
-    const side = $(".dash-side", page);
-    if (side) side.innerHTML = sidePanel();
-    bind();
+    // Full repaint keeps hero, KPIs, section totals and activity in sync
+    const y = window.scrollY;
+    paint();
+    requestAnimationFrame(() => window.scrollTo(0, y));
   }
 
   async function handleOverride(kind) {
@@ -1135,7 +1061,10 @@ export function renderDashboard(main, ctx = {}) {
         const ok = await openVerifyPasswordModal();
         if (!ok) return;
         overrideUnlocked = true;
-        toast.success("Authorized", "Override confirmed — Starting Balance unlocked.");
+        toast.success(
+          "Authorized",
+          "Override confirmed — Starting Balance unlocked.",
+        );
         rerenderContent();
         return;
       }
@@ -1178,6 +1107,9 @@ export function renderDashboard(main, ctx = {}) {
       card.addEventListener("dblclick", (e) => {
         e.preventDefault();
         e.stopPropagation();
+        card.classList.remove("fp-pulse");
+        void card.offsetWidth;
+        card.classList.add("fp-pulse");
         handleOverride(card.dataset.kpiOverride);
       });
       card.addEventListener("keydown", (e) => {
@@ -1188,6 +1120,34 @@ export function renderDashboard(main, ctx = {}) {
         }
       });
     });
+  }
+
+  function itemMenu(module, item, x, y, openLedger) {
+    const key = item.id;
+    const pinned = isPinned(module, key) || item.pinned;
+    openContextMenu(x, y, [
+      { label: "Open ledger", icon: "layers", onClick: openLedger },
+      {
+        label: "Edit record",
+        icon: "edit",
+        onClick: () => openItemEditor(module, item, () => rerenderContent()),
+      },
+      {
+        label: pinned ? "Unpin record" : "Pin record",
+        icon: "pin",
+        onClick: async () => {
+          await togglePinItem(module, item);
+          rerenderContent();
+        },
+      },
+      { separator: true },
+      {
+        label: "Delete record",
+        icon: "trash",
+        danger: true,
+        onClick: () => deleteItem(module, item, () => rerenderContent()),
+      },
+    ]);
   }
 
   function bind() {
@@ -1204,60 +1164,24 @@ export function renderDashboard(main, ctx = {}) {
         openItemEditor(btn.dataset.addItem, null, () => rerenderContent());
       }),
     );
-    $$(".item-card", page).forEach((card) => {
+    $$(".fp-card", page).forEach((card) => {
       const module = card.dataset.module;
       const key = card.dataset.item;
       const item = findItem(module, key);
       if (!item) return;
       const openLedger = () =>
         navigate(`/${module}/${encodeURIComponent(key)}`);
-      $("[data-open-ledger]", card).addEventListener("click", (e) => {
-        e.stopPropagation();
-        openLedger();
-      });
-      $("[data-edit]", card).addEventListener("click", (e) => {
-        e.stopPropagation();
-        openItemEditor(module, item, () => rerenderContent());
-      });
-      $("[data-del]", card).addEventListener("click", (e) => {
-        e.stopPropagation();
-        deleteItem(module, item, () => rerenderContent());
-      });
-      $("[data-pin]", card).addEventListener("click", async (e) => {
-        e.stopPropagation();
-        await togglePinItem(module, item);
-        rerenderContent();
-      });
-      $("[data-menu]", card).addEventListener("click", (e) => {
+      const menuBtn = $("[data-menu]", card);
+      menuBtn?.addEventListener("click", (e) => {
         e.stopPropagation();
         const r = e.currentTarget.getBoundingClientRect();
-        const pinned = isPinned(module, key) || item.pinned;
-        openContextMenu(r.left, r.bottom + 4, [
-          { label: "Open ledger", icon: "layers", onClick: openLedger },
-          {
-            label: "Edit item",
-            icon: "edit",
-            onClick: () =>
-              openItemEditor(module, item, () => rerenderContent()),
-          },
-          {
-            label: pinned ? "Unpin item" : "Pin item",
-            icon: "pin",
-            onClick: async () => {
-              await togglePinItem(module, item);
-              rerenderContent();
-            },
-          },
-          { separator: true },
-          {
-            label: "Delete item",
-            icon: "trash",
-            danger: true,
-            onClick: () => deleteItem(module, item, () => rerenderContent()),
-          },
-        ]);
+        itemMenu(module, item, r.left - 150, r.bottom + 4, openLedger);
       });
-      // swipe right → open ledger
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        openLedger();
+      });
+      // swipe right → open ledger, long-press → context menu
       let startX = 0,
         startY = 0,
         swiping = false,
@@ -1272,33 +1196,10 @@ export function renderDashboard(main, ctx = {}) {
         longTimer = setTimeout(() => {
           if (!swiping) return;
           longFired = true;
+          swiping = false;
           const r = card.getBoundingClientRect();
-          const pinned = isPinned(module, key) || item.pinned;
-          openContextMenu(r.left + 20, r.top + 20, [
-            { label: "Open ledger", icon: "layers", onClick: openLedger },
-            {
-              label: "Edit item",
-              icon: "edit",
-              onClick: () =>
-                openItemEditor(module, item, () => rerenderContent()),
-            },
-            {
-              label: pinned ? "Unpin item" : "Pin item",
-              icon: "pin",
-              onClick: async () => {
-                await togglePinItem(module, item);
-                rerenderContent();
-              },
-            },
-            { separator: true },
-            {
-              label: "Delete item",
-              icon: "trash",
-              danger: true,
-              onClick: () => deleteItem(module, item, () => rerenderContent()),
-            },
-          ]);
-        }, 550);
+          itemMenu(module, item, r.left + 20, r.top + 20, openLedger);
+        }, 520);
       });
       card.addEventListener("pointermove", (e) => {
         if (!swiping) return;
@@ -1311,7 +1212,7 @@ export function renderDashboard(main, ctx = {}) {
         if (dx > 8) {
           clearTimeout(longTimer);
           card.classList.add("swiping");
-          card.style.transform = `translateX(${Math.min(dx, 120)}px)`;
+          card.style.transform = `translateX(${Math.min(dx, 110)}px)`;
         }
       });
       const endSwipe = (e) => {
@@ -1339,34 +1240,76 @@ export function renderDashboard(main, ctx = {}) {
       });
     });
 
-    // archive + history actions
-    $$(".archive-card[data-snap]", page).forEach((card) => {
-      const snap = (S.snapshots || []).find(
-        (s) => String(s.id) === card.dataset.snap,
-      );
-      if (!snap) return;
-      $("[data-snap-view]", card).addEventListener("click", () =>
-        openSnapshotModal(snap),
-      );
-      $("[data-snap-restore]", card).addEventListener("click", () =>
-        restoreSnapshot(snap),
-      );
-      $("[data-snap-del]", card).addEventListener("click", () =>
-        deleteSnapshot(snap),
-      );
+    // archive actions
+    $$(".fp-archive-row", page).forEach((row) => {
+      const openMenu = () => {
+        const r =
+          $("[data-archive-menu]", row)?.getBoundingClientRect() ||
+          row.getBoundingClientRect();
+        if (row.dataset.snap) {
+          const snap = (S.snapshots || []).find(
+            (s) => String(s.id) === row.dataset.snap,
+          );
+          if (!snap) return;
+          openContextMenu(r.left - 160, r.bottom + 4, [
+            {
+              label: "Inspect Archive",
+              icon: "eye",
+              onClick: () => openSnapshotModal(snap),
+            },
+            {
+              label: "Restore State",
+              icon: "refresh",
+              onClick: () => restoreSnapshot(snap),
+            },
+            { separator: true },
+            {
+              label: "Delete snapshot",
+              icon: "trash",
+              danger: true,
+              onClick: () => deleteSnapshot(snap),
+            },
+          ]);
+        } else if (row.dataset.hist) {
+          const entry = (S.history || []).find(
+            (e) => String(e.id) === row.dataset.hist,
+          );
+          if (!entry) return;
+          openContextMenu(r.left - 160, r.bottom + 4, [
+            {
+              label: "Inspect Archive",
+              icon: "eye",
+              onClick: () =>
+                openHistoryModal(entry, { onRestore: restoreHistoryEntry }),
+            },
+            {
+              label: "Restore State",
+              icon: "refresh",
+              onClick: () => restoreHistoryEntry(entry),
+            },
+          ]);
+        }
+      };
+      $("[data-archive-menu]", row)?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openMenu();
+      });
+      row.addEventListener("dblclick", (e) => {
+        e.preventDefault();
+        openMenu();
+      });
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openMenu();
+        }
+      });
+      row.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        openMenu();
+      });
     });
-    $$(".archive-card[data-hist]", page).forEach((card) => {
-      const entry = (S.history || []).find(
-        (e) => String(e.id) === card.dataset.hist,
-      );
-      if (!entry) return;
-      $("[data-hist-view]", card).addEventListener("click", () =>
-        openHistoryModal(entry, { onRestore: restoreHistoryEntry }),
-      );
-      $("[data-hist-restore]", card).addEventListener("click", () =>
-        restoreHistoryEntry(entry),
-      );
-    });
+
     $$("[data-pending-drop]", page).forEach((btn) =>
       btn.addEventListener("click", () => {
         removePendingAt(Number(btn.dataset.pendingDrop));
@@ -1377,14 +1320,14 @@ export function renderDashboard(main, ctx = {}) {
     $$("[data-save-snap]", page).forEach((btn) =>
       btn.addEventListener("click", () =>
         openSaveSnapshotModal(() => {
-          if (tab === "history") rerenderContent();
+          rerenderContent();
         }),
       ),
     );
     $$("[data-save-hist]", page).forEach((btn) =>
       btn.addEventListener("click", () =>
         openSaveHistoryModal(() => {
-          if (tab === "history") rerenderContent();
+          rerenderContent();
         }),
       ),
     );
@@ -1421,11 +1364,13 @@ export function renderDashboard(main, ctx = {}) {
   }
 
   async function restoreSnapshot(snap) {
-    const m = computeMetrics(normalizeAudit(parseSnapData(snap.data) || {}));
+    const snapMetrics = computeMetrics(
+      normalizeAudit(parseSnapData(snap.data) || {}),
+    );
     const ok = await confirmDialog({
-      title: "Restore snapshot?",
-      message: `Your live dashboard will be replaced with snapshot #${snap.id} (“${snap.note || "snapshot"}”, net worth ${fmtMoney(snap.current_total ?? m.current)}). Current unsaved layout will be overwritten.`,
-      confirmText: "Restore snapshot",
+      title: "Restore State?",
+      message: `Your live dashboard will be replaced with snapshot #${snap.id} (“${snap.note || "snapshot"}”, net worth ${fmtMoney(snap.current_total ?? snapMetrics.current)}). Current unsaved layout will be overwritten.`,
+      confirmText: "Restore state",
       iconName: "refresh",
     });
     if (!ok) return;
@@ -1435,7 +1380,6 @@ export function renderDashboard(main, ctx = {}) {
     });
     if (!res.ok) {
       if (res.networkError) {
-        // offline restore from cached snapshot
         const norm = normalizeAudit(parseSnapData(snap.data) || {});
         setAuditLocal(norm);
         recalcAudit(S.audit);
@@ -1499,7 +1443,6 @@ export function renderDashboard(main, ctx = {}) {
     });
     if (!res.ok) {
       if (res.networkError) {
-        // preserve session/settings while restoring cached dashboard (mirrors localStorage.clear() + put-back contract)
         const keep = {
           authToken: storage.raw("authToken"),
           serverUrl: storage.raw("serverUrl"),
@@ -1535,122 +1478,6 @@ export function renderDashboard(main, ctx = {}) {
     bus.emit("data-changed");
   }
 
-  function exportUserData() {
-    const doc = {
-      exported_at: new Date().toISOString(),
-      user_id: S.user?.id || S.audit?.user_id || 0,
-      username: S.user?.username || "",
-      audit: {
-        user_id: S.audit.user_id || S.user?.id || 0,
-        mainshop: JSON.stringify(S.audit.mainshop),
-        people: JSON.stringify(S.audit.people),
-        bashi: JSON.stringify(S.audit.bashi),
-        liquidity: computeMetrics(S.audit).current,
-        current_total: computeMetrics(S.audit).current,
-        previous_amount: S.audit.previous_amount,
-        starting_balance: S.audit.starting_balance,
-        labels: JSON.stringify(S.audit.labels || {}),
-        timestamps: JSON.stringify(S.audit.timestamps || {}),
-        updated_at: S.audit.updated_at || "",
-      },
-      snapshots: (S.snapshots || []).map((s) => ({
-        ...s,
-        data: typeof s.data === "string" ? safeParse(s.data, {}) : s.data,
-      })),
-      history: (S.history || []).map((e) => ({
-        ...e,
-        data: typeof e.data === "string" ? safeParse(e.data, {}) : e.data,
-        ledger:
-          typeof e.ledger === "string" ? safeParse(e.ledger, {}) : e.ledger,
-      })),
-      entities: S.entities || [],
-      pending_history_sync: S.pending || [],
-    };
-    downloadJson(
-      `financepro-${S.user?.username || "user"}-${todayISO()}.json`,
-      doc,
-    );
-    toast.success("Export ready", "JSON download started.");
-  }
-  function importUserData(onDone) {
-    return async () => {
-      const file = await pickFile();
-      if (!file) return;
-      const doc = safeParse(file.text, null);
-      if (!doc || typeof doc !== "object") {
-        toast.error("Import failed", "That file is not valid JSON.");
-        return;
-      }
-      const auditRaw = doc.audit || doc.data || (doc.mainshop ? doc : null);
-      if (!auditRaw) {
-        toast.error(
-          "Import failed",
-          "No dashboard audit data found in the document.",
-        );
-        return;
-      }
-      const ok = await confirmDialog({
-        title: "Import data?",
-        message: `Importing “${file.name}” will replace your live dashboard data${Array.isArray(doc.snapshots) ? `, and push ${doc.snapshots.length} snapshot(s)` : ""}${Array.isArray(doc.history) ? ` and ${doc.history.length} history entr${doc.history.length === 1 ? "y" : "ies"}` : ""} to your account.`,
-        confirmText: "Import now",
-        danger: true,
-        iconName: "upload",
-      });
-      if (!ok) return;
-      const norm = normalizeAudit(auditRaw);
-      S.audit = norm;
-      recalcAudit(S.audit);
-      setAuditLocal(S.audit);
-      // push snapshots and history where possible
-      let pushed = 0;
-      for (const s of Array.isArray(doc.snapshots) ? doc.snapshots : []) {
-        const res = await api("/api/snapshot/save/", {
-          method: "POST",
-          body: {
-            data: typeof s.data === "string" ? safeParse(s.data, {}) : s.data,
-            note: s.note || "Imported snapshot",
-            current_total: s.current_total,
-          },
-          silent: true,
-        });
-        if (res.ok) pushed++;
-      }
-      for (const e of Array.isArray(doc.history) ? doc.history : []) {
-        const body = {
-          data: typeof e.data === "string" ? safeParse(e.data, {}) : e.data,
-          ledger:
-            typeof e.ledger === "string" ? safeParse(e.ledger, {}) : e.ledger,
-          grand_total: e.grand_total,
-          dailyProfit: e.dailyProfit ?? e.daily_profit,
-          note: e.note || "Imported history",
-        };
-        const res = await api("/api/history/save/", {
-          method: "POST",
-          body,
-          silent: true,
-        });
-        if (res.ok) pushed++;
-        else if (res.networkError) {
-          queuePendingHistory({
-            ...body,
-            id: `local_${uid()}`,
-            created_at: new Date().toISOString(),
-          });
-        }
-      }
-      const saved = await saveAuditNow(false);
-      await Promise.all([loadSnapshots(), loadHistory()]);
-      toast.success(
-        "Import complete",
-        saved.ok
-          ? `Dashboard replaced${pushed ? ` · ${pushed} archive entries pushed` : ""}.`
-          : "Applied locally; server unreachable.",
-      );
-      if (onDone) onDone();
-      bus.emit("data-changed");
-    };
-  }
-
   unsubs.push(
     bus.on("online", () => {
       rerenderContent();
@@ -1661,15 +1488,135 @@ export function renderDashboard(main, ctx = {}) {
       if (tab === "history") rerenderContent();
     }),
   );
+  unsubs.push(
+    bus.on("history", () => {
+      if (tab === "history") rerenderContent();
+    }),
+  );
   unsubs.push(bus.on("offline-sync", () => rerenderContent()));
 
   paint();
-  // restore scroll for initial tab
   requestAnimationFrame(() => {
     const y = Number(sessionStorage.getItem(`scroll:dashboard:${tab}`) || 0);
     window.scrollTo(0, y > 0 ? y : 0);
   });
   return cleanup;
+}
+
+export function exportUserData() {
+  const m = computeMetrics(S.audit);
+  const doc = {
+    exported_at: new Date().toISOString(),
+    user_id: S.user?.id || S.audit?.user_id || 0,
+    username: S.user?.username || "",
+    audit: {
+      user_id: S.audit.user_id || S.user?.id || 0,
+      mainshop: JSON.stringify(S.audit.mainshop),
+      people: JSON.stringify(S.audit.people),
+      bashi: JSON.stringify(S.audit.bashi),
+      liquidity: m.current,
+      current_total: m.current,
+      previous_amount: S.audit.previous_amount,
+      starting_balance: S.audit.starting_balance,
+      labels: JSON.stringify(S.audit.labels || {}),
+      timestamps: JSON.stringify(S.audit.timestamps || {}),
+      updated_at: S.audit.updated_at || "",
+    },
+    snapshots: (S.snapshots || []).map((s) => ({
+      ...s,
+      data: typeof s.data === "string" ? safeParse(s.data, {}) : s.data,
+    })),
+    history: (S.history || []).map((e) => ({
+      ...e,
+      data: typeof e.data === "string" ? safeParse(e.data, {}) : e.data,
+      ledger: typeof e.ledger === "string" ? safeParse(e.ledger, {}) : e.ledger,
+    })),
+    entities: S.entities || [],
+    pending_history_sync: S.pending || [],
+  };
+  downloadJson(
+    `financepro-${S.user?.username || "user"}-${todayISO()}.json`,
+    doc,
+  );
+  toast.success("Export ready", "JSON download started.");
+}
+
+export function importUserData(onDone) {
+  return async () => {
+    const file = await pickFile();
+    if (!file) return;
+    const doc = safeParse(file.text, null);
+    if (!doc || typeof doc !== "object") {
+      toast.error("Import failed", "That file is not valid JSON.");
+      return;
+    }
+    const auditRaw = doc.audit || doc.data || (doc.mainshop ? doc : null);
+    if (!auditRaw) {
+      toast.error(
+        "Import failed",
+        "No dashboard audit data found in the document.",
+      );
+      return;
+    }
+    const ok = await confirmDialog({
+      title: "Import data?",
+      message: `Importing “${file.name}” will replace your live dashboard data${Array.isArray(doc.snapshots) ? `, and push ${doc.snapshots.length} snapshot(s)` : ""}${Array.isArray(doc.history) ? ` and ${doc.history.length} history entr${doc.history.length === 1 ? "y" : "ies"}` : ""} to your account.`,
+      confirmText: "Import now",
+      danger: true,
+      iconName: "upload",
+    });
+    if (!ok) return;
+    const norm = normalizeAudit(auditRaw);
+    S.audit = norm;
+    recalcAudit(S.audit);
+    setAuditLocal(S.audit);
+    let pushed = 0;
+    for (const s of Array.isArray(doc.snapshots) ? doc.snapshots : []) {
+      const res = await api("/api/snapshot/save/", {
+        method: "POST",
+        body: {
+          data: typeof s.data === "string" ? safeParse(s.data, {}) : s.data,
+          note: s.note || "Imported snapshot",
+          current_total: s.current_total,
+        },
+        silent: true,
+      });
+      if (res.ok) pushed++;
+    }
+    for (const e of Array.isArray(doc.history) ? doc.history : []) {
+      const body = {
+        data: typeof e.data === "string" ? safeParse(e.data, {}) : e.data,
+        ledger:
+          typeof e.ledger === "string" ? safeParse(e.ledger, {}) : e.ledger,
+        grand_total: e.grand_total,
+        dailyProfit: e.dailyProfit ?? e.daily_profit,
+        note: e.note || "Imported history",
+      };
+      const res = await api("/api/history/save/", {
+        method: "POST",
+        body,
+        silent: true,
+      });
+      if (res.ok) pushed++;
+      else if (res.networkError) {
+        queuePendingHistory({
+          ...body,
+          id: `local_${uid()}`,
+          created_at: new Date().toISOString(),
+        });
+      }
+    }
+    const saved = await saveAuditNow(false);
+    await Promise.all([loadSnapshots(), loadHistory()]);
+    toast.success(
+      "Import complete",
+      saved.ok
+        ? `Dashboard replaced${pushed ? ` · ${pushed} archive entries pushed` : ""}.`
+        : "Applied locally; server unreachable.",
+    );
+    if (onDone) onDone();
+    bus.emit("data-changed");
+  };
 }
 
 // backups panel for non-admin users (own backups)

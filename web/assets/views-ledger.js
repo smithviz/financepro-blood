@@ -2,7 +2,7 @@
 import {
   $, $$, h, esc, icon, api, S, storage, toast, openModal, confirmDialog,
   MODULES, fmtMoney, fmtSigned, fmtDate, timeAgo, todayISO, normalizeItem, findItem,
-  downloadJson, bus,
+  downloadJson, bus, openContextMenu,
 } from "./core.js";
 import {
   openItemEditor as openItemEditorShared,
@@ -49,6 +49,10 @@ export function renderLedger(main, ctx = {}) {
   const page = h(`<div class="page page-enter"></div>`);
   main.innerHTML = "";
   main.appendChild(page);
+  const fab = h(
+    `<button class="fp-fab" data-focus-add aria-label="Add transaction" title="Add transaction">${icon("plus", "lg")}</button>`,
+  );
+  main.appendChild(fab);
 
   if (!meta) {
     page.innerHTML = `<div class="panel panel-pad"><div class="empty"><div class="empty-ico">${icon("alert", "lg")}</div><div><strong>Unknown module “${esc(module)}”</strong><br/><span class="small">Ledgers live under Inventory, People or Capital.</span></div><button class="btn btn-primary" data-back>${icon("chevronLeft", "sm")} Back to dashboard</button></div></div>`;
@@ -206,72 +210,115 @@ export function renderLedger(main, ctx = {}) {
     paint();
   }
 
-  async function addTransaction() {
-    const amount = Number(form.amount);
-    if (!form.description.trim()) {
-      toast.warning(
-        "Description required",
-        "Add a short description for this transaction.",
-      );
-      const el = $("#tx-desc", page);
-      if (el) el.focus();
-      return;
-    }
-    if (!form.amount || Number.isNaN(amount) || amount === 0) {
-      toast.warning(
-        "Amount required",
-        "Enter a non-zero amount (negative for outflows).",
-      );
-      const el = $("#tx-amount", page);
-      if (el) el.focus();
-      return;
-    }
-    let tx_date = form.tx_date || todayISO();
-    const body = { amount, description: form.description.trim(), tx_date };
-    const btn = $("#tx-add-btn", page);
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = `${icon("refresh", "sm")} Adding…`;
-    }
-    const res = await api(
-      `/api/ledger/${encodeURIComponent(module)}/${encodeURIComponent(entityKey)}/`,
-      { method: "POST", body, silent: true },
-    );
-    if (btn) btn.disabled = false;
-    if (!res.ok) {
-      if (res.networkError)
+  function openAddTxModal() {
+    const body = h(`<form class="stack" id="tx-add-form" novalidate>
+      <div class="field-row">
+        <div class="field">
+          <label for="tx-date">Date</label>
+          <input class="input mono" id="tx-date" type="date" value="${esc(form.tx_date || todayISO())}" />
+        </div>
+        <div class="field">
+          <label for="tx-amount">Amount (₦) <span class="faint">negative = out</span></label>
+          <input class="input mono" id="tx-amount" type="number" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(form.amount || "")}" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="tx-desc">Description</label>
+        <input class="input" id="tx-desc" maxlength="160" placeholder="e.g. Restock from Lumina" value="${esc(form.description || "")}" />
+      </div>
+      <p class="tiny faint">Use a negative amount for money out. Running totals recalculate in date order.</p>
+    </form>`);
+    const ctrl = openModal({
+      title: "Add Transaction",
+      iconName: "plus",
+      body,
+      footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-primary" id="tx-add-btn">${icon("plus", "sm")} Add transaction</button>`,
+    });
+    let busy = false;
+    async function submit() {
+      if (busy) return;
+      const dateEl = $("#tx-date", body);
+      const descEl = $("#tx-desc", body);
+      const amountEl = $("#tx-amount", body);
+      const description = descEl.value.trim();
+      const amountRaw = amountEl.value;
+      const amount = Number(amountRaw);
+      const tx_date = dateEl.value || todayISO();
+      if (!description) {
         toast.warning(
-          "Offline",
-          "The server is unreachable. Reconnect to add transactions; existing transactions are shown from cache.",
+          "Description required",
+          "Add a short description for this transaction.",
         );
-      else
-        toast.error("Could not add transaction", res.error || "Unknown error");
+        descEl.focus();
+        return;
+      }
+      if (!amountRaw || Number.isNaN(amount) || amount === 0) {
+        toast.warning(
+          "Amount required",
+          "Enter a non-zero amount (negative for outflows).",
+        );
+        amountEl.focus();
+        return;
+      }
+      busy = true;
+      const btn = $("#tx-add-btn", ctrl.footer);
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `${icon("refresh", "sm")} Adding…`;
+      }
+      const res = await api(
+        `/api/ledger/${encodeURIComponent(module)}/${encodeURIComponent(entityKey)}/`,
+        { method: "POST", body: { amount, description, tx_date }, silent: true },
+      );
+      busy = false;
+      if (btn) btn.disabled = false;
+      if (!res.ok) {
+        if (btn) btn.innerHTML = `${icon("plus", "sm")} Add transaction`;
+        if (res.networkError)
+          toast.warning(
+            "Offline",
+            "The server is unreachable. Reconnect to add transactions; existing transactions are shown from cache.",
+          );
+        else
+          toast.error(
+            "Could not add transaction",
+            res.error || "Unknown error",
+          );
+        return;
+      }
+      const saved = parseTxs([res.data])[0];
+      if (saved) txs.push(saved);
+      // Refresh total from server to keep the hero number authoritative
+      const totalRes = await api(
+        `/api/ledger/${encodeURIComponent(module)}/${encodeURIComponent(entityKey)}/total/`,
+        { silent: true },
+      );
+      if (totalRes.ok && totalRes.data) {
+        entity = {
+          ...(entity || {}),
+          module,
+          entity_key: entityKey,
+          total: Number(totalRes.data.total) || 0,
+          tx_count: Number(totalRes.data.tx_count) || txs.length,
+        };
+      }
+      recalcAndCache();
+      form = { tx_date: todayISO(), description: "", amount: "" };
+      ctrl.close();
+      toast.success(
+        "Transaction added",
+        `${fmtSigned(amount)} · ${description}`,
+      );
       paint();
-      return;
     }
-    const saved = parseTxs([res.data])[0];
-    if (saved) txs.push(saved);
-    // Refresh total from server to keep the hero number authoritative
-    const totalRes = await api(
-      `/api/ledger/${encodeURIComponent(module)}/${encodeURIComponent(entityKey)}/total/`,
-      { silent: true },
-    );
-    if (totalRes.ok && totalRes.data) {
-      entity = {
-        ...(entity || {}),
-        module,
-        entity_key: entityKey,
-        total: Number(totalRes.data.total) || 0,
-        tx_count: Number(totalRes.data.tx_count) || txs.length,
-      };
-    }
-    recalcAndCache();
-    form = { tx_date: todayISO(), description: "", amount: "" };
-    toast.success(
-      "Transaction added",
-      `${fmtSigned(amount)} · ${body.description}`,
-    );
-    paint();
+    $("#tx-add-btn", ctrl.footer).addEventListener("click", submit);
+    body.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.tagName === "INPUT") {
+        e.preventDefault();
+        submit();
+      }
+    });
+    setTimeout(() => $("#tx-desc", body)?.focus(), 60);
   }
 
   async function deleteTransaction(tx) {
@@ -455,95 +502,89 @@ export function renderLedger(main, ctx = {}) {
     const diff = entTotal - itemAmount;
     const latestDate = latest ? latest.tx_date : "";
     page.innerHTML = `
-      <div class="row between wrap gap-sm" style="margin-bottom:14px">
-        <div class="row gap-sm wrap">
-          <button class="btn btn-ghost btn-sm" data-back>${icon("chevronLeft", "sm")} Dashboard</button>
-          <span class="faint">/</span>
-          <button class="btn btn-ghost btn-sm" data-back-tab>${icon(meta.icon, "sm")} ${esc(meta.label)}</button>
-          <span class="faint">/</span>
-          <span class="chip accent">${icon("layers", "sm")} ${esc(itemNorm.name)}</span>
-        </div>
-        <div class="row gap-sm wrap">
-          <button class="btn btn-sm" data-edit-item>${icon("edit", "sm")} Edit item</button>
-          <button class="btn btn-sm" data-export-ledger>${icon("download", "sm")} Export ledger</button>
-        </div>
-      </div>
-      <section class="ledger-hero">
-        <div class="ledger-top">
-          <div>
-            <div class="row gap-sm wrap" style="margin-bottom:8px">
-              <span class="chip accent">${icon(meta.icon, "sm")} ${esc(meta.label)}</span>
-              <span class="chip">${icon("key", "sm")} ${esc(entityKey)}</span>
-              ${offline ? `<span class="chip warn">${icon("wifiOff", "sm")} Offline cache</span>` : `<span class="chip ok"><span class="dot pulse"></span> Live ledger</span>`}
-              ${itemNorm.pinned ? `<span class="chip rose">${icon("pin", "sm")} Pinned</span>` : ""}
+      <div class="fp-ledger">
+        <header class="fp-ledger-bar">
+          <button class="fp-ledge-back" data-back aria-label="Back to ${esc(meta.label)}">${icon("chevronLeft", "sm")}</button>
+          <div class="fp-ledger-title">
+            <div class="fp-ledger-mod">${esc(String(meta.label || "ledger").toUpperCase())}</div>
+            <div class="fp-ledger-name">${esc(itemNorm.name)}</div>
+          </div>
+          <div class="fp-ledger-right">
+            <div class="fp-ledger-bal">
+              <div class="fp-ledger-bal-val">${fmtMoney(entTotal)}</div>
+              <div class="fp-ledger-bal-lbl">BALANCE</div>
             </div>
-            <h1 class="ledger-title">${esc(itemNorm.name)}</h1>
-            <p class="muted" style="font-size:13px;margin-top:6px;max-width:620px">${itemNorm.note ? esc(itemNorm.note) : "No note on this item."} <span class="faint">· Dashboard item ${fmtMoney(itemAmount)} ${diff === 0 ? "(matches ledger)" : `· ledger difference ${fmtSigned(diff)}`}</span></p>
+            <button class="fp-ledge-menu" data-ledger-menu aria-label="Ledger actions" title="Ledger actions">${icon("more", "sm")}</button>
           </div>
-        </div>
-        <div class="ledger-stats">
-          <div class="ledger-stat"><div class="lbl">Ledger total</div><div class="val" style="color:${entTotal < 0 ? "#ff8fa1" : "inherit"}">${fmtMoney(entTotal)}</div></div>
-          <div class="ledger-stat"><div class="lbl">Transactions</div><div class="val">${txCount}</div></div>
-          <div class="ledger-stat"><div class="lbl">Latest movement</div><div class="val" style="font-size:16px">${latest ? `${esc(fmtDate(latest.tx_date))} · ${fmtSigned(latest.amount)}` : "—"}</div></div>
-        </div>
-        <div class="ledger-actions">
-          <button class="btn btn-primary" data-focus-add>${icon("plus", "sm")} Add transaction</button>
-          <button class="btn" data-save-snap>${icon("archive", "sm")} Save snapshot</button>
-          <button class="btn" data-edit-item>${icon("edit", "sm")} Edit item</button>
-          <span class="spacer"></span>
-          <button class="btn btn-danger" data-delete-all ${txCount === 0 ? "disabled" : ""}>${icon("trash", "sm")} Delete all</button>
-        </div>
-      </section>
-      <section class="panel tx-panel">
-        <div class="section-head" style="margin-bottom:14px">
-          <div>
-            <div class="section-title">${icon("layers", "sm")} Transactions</div>
-            <div class="section-desc">Running totals are recalculated in date order every time the ledger loads or changes.${offline ? " <strong>Showing cached entries.</strong>" : ""}</div>
+        </header>
+
+        <section class="fp-lhero">
+          <div class="fp-lhero-noise" aria-hidden="true"></div>
+          <div class="fp-lhero-glow" aria-hidden="true"></div>
+          <div class="fp-lhero-label"><span class="fp-lhero-sym">₦</span> TRANSACTION LEDGER</div>
+          <div class="fp-lhero-amount">${fmtMoney(entTotal)}</div>
+          <div class="fp-lhero-sub">${txCount} TRANSACTION${txCount === 1 ? "" : "S"} RECORDED</div>
+          <div class="fp-lhero-chips">
+            ${offline ? `<span class="fp-lchip warn">${icon("wifiOff", "sm")} Offline cache</span>` : `<span class="fp-lchip ok"><span class="dot pulse"></span> Live ledger</span>`}
+            ${itemNorm.pinned ? `<span class="fp-lchip rose">${icon("pin", "sm")} Pinned</span>` : ""}
+            ${latest ? `<span class="fp-lchip">${icon("clock", "sm")} Latest ${esc(fmtDate(latest.tx_date))} · ${fmtSigned(latest.amount)}</span>` : ""}
+            <span class="fp-lchip ${diff === 0 ? "ok" : "warn"}">${icon("layers", "sm")} Dashboard ${fmtMoney(itemAmount)}${diff === 0 ? "" : ` · diff ${fmtSigned(diff)}`}</span>
           </div>
-          <div class="row gap-sm wrap">
-            <input class="input" id="tx-filter" placeholder="Filter description or date…" style="width:210px" value="${esc(filter)}" aria-label="Filter transactions" />
+        </section>
+
+        <section class="fp-lpanel">
+          <div class="fp-lpanel-head">
+            <div>
+              <div class="fp-lpanel-title">${icon("layers", "sm")} Transactions <span class="fp-lpanel-count">${txCount}</span></div>
+              <div class="fp-lpanel-sub">Running totals recalculate in date order${offline ? " · showing cached entries" : ""}.</div>
+            </div>
+            <input class="input fp-lfilter" id="tx-filter" placeholder="Filter description or date…" value="${esc(filter)}" aria-label="Filter transactions" />
           </div>
-        </div>
-        <form class="tx-form-inline" id="tx-form" novalidate>
-          <div class="field"><label for="tx-date">Date</label><input class="input mono" id="tx-date" type="date" value="${esc(form.tx_date)}" /></div>
-          <div class="field"><label for="tx-desc">Description</label><input class="input" id="tx-desc" maxlength="160" placeholder="e.g. Restock from Lumina" value="${esc(form.description)}" /></div>
-          <div class="field"><label for="tx-amount">Amount (₦) <span class="faint">negative = out</span></label><input class="input mono" id="tx-amount" type="number" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(form.amount)}" /></div>
-          <button class="btn btn-primary" id="tx-add-btn" type="submit">${icon("plus", "sm")} Add</button>
-        </form>
-        ${
-          loading
-            ? `<div class="empty"><div class="empty-ico">${icon("refresh", "lg")}</div><span>Loading transactions…</span></div>`
-            : list.length
-              ? `<div class="tx-head"><span>Date</span><span>Description</span><span>Amount</span><span>Running total</span><span></span></div>
-            <div class="tx-list">
-              ${list
-                .map(
-                  (
-                    t,
-                    i,
-                  ) => `<div class="tx-row" data-tx="${t.id}" style="--i:${i}">
-                <div class="tx-date">${esc(t.tx_date || "—")}</div>
-                <div class="tx-desc">${esc(t.description || "—")}${t._local ? ` <span class="chip warn tiny">local</span>` : ""}</div>
-                <div class="tx-amount ${t.amount < 0 ? "neg" : "pos"}">${fmtSigned(t.amount)}</div>
-                <div class="tx-running">${fmtMoney(t.running_total)}</div>
-                <div class="tx-actions">
-                  <button class="icon-btn sm" data-tx-edit title="Edit transaction" aria-label="Edit transaction">${icon("edit", "sm")}</button>
-                  <button class="icon-btn sm danger" data-tx-del title="Delete transaction" aria-label="Delete transaction">${icon("trash", "sm")}</button>
-                </div>
-              </div>`,
-                )
-                .join("")}
-            </div>`
-              : `<div class="empty"><div class="empty-ico">${icon("layers", "lg")}</div><div><strong>${filter ? "No matching transactions" : "No transactions yet"}</strong><br/><span class="small">${filter ? "Try a different filter." : "Add the first transaction above — the running total starts from zero."}</span></div></div>`
-        }
-        <div class="row between wrap" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
-          <span class="tiny faint">${offline ? "Cached view · reconnecting automatically" : `Ledger id ${esc(module)}/${esc(entityKey)}`} · ${latestDate ? `latest entry ${esc(fmtDate(latestDate))}` : "no entries yet"}</span>
-          <div class="row gap-sm">
-            <span class="chip">${icon("clock", "sm")} ${entity?.updated_at ? timeAgo(entity.updated_at) : "—"}</span>
-            <span class="chip ok">${icon("wallet", "sm")} Total ${fmtMoney(entTotal)}</span>
+
+          ${
+            loading
+              ? `<div class="empty"><div class="empty-ico">${icon("refresh", "lg")}</div><span>Loading transactions…</span></div>`
+              : list.length
+                ? `<div class="tx-head"><span>Date</span><span>Description</span><span>Amount</span><span>Running total</span><span></span></div>
+              <div class="tx-list">
+                ${list
+                  .map(
+                    (t, i) => `<div class="tx-row" data-tx="${t.id}" style="--i:${i}">
+                  <div class="tx-date">${esc(t.tx_date || "—")}</div>
+                  <div class="tx-desc">${esc(t.description || "—")}${t._local ? ` <span class="chip warn tiny">local</span>` : ""}</div>
+                  <div class="tx-amount ${t.amount < 0 ? "neg" : "pos"}">${fmtSigned(t.amount)}</div>
+                  <div class="tx-running">${fmtMoney(t.running_total)}</div>
+                  <div class="tx-actions">
+                    <button class="icon-btn sm" data-tx-edit title="Edit transaction" aria-label="Edit transaction">${icon("edit", "sm")}</button>
+                    <button class="icon-btn sm danger" data-tx-del title="Delete transaction" aria-label="Delete transaction">${icon("trash", "sm")}</button>
+                  </div>
+                </div>`,
+                  )
+                  .join("")}
+              </div>`
+                : `<div class="fp-lempty">
+                  <div class="fp-lempty-ico">${icon("wallet", "xl")}</div>
+                  <strong>${filter ? "No matching transactions" : "No transactions yet"}</strong>
+                  <span>${filter ? "Try a different filter." : "Tap the + button below to record your first transaction for this account"}</span>
+                </div>`
+          }
+          <div class="fp-ledger-foot">
+            <span class="tiny faint">${offline ? "Cached view · reconnecting automatically" : `Ledger id ${esc(module)}/${esc(entityKey)}`} · ${latestDate ? `latest entry ${esc(fmtDate(latestDate))}` : "no entries yet"}</span>
+            <div class="row gap-sm">
+              <span class="chip">${icon("clock", "sm")} ${entity?.updated_at ? timeAgo(entity.updated_at) : "—"}</span>
+              <span class="chip ok">${icon("wallet", "sm")} Total ${fmtMoney(entTotal)}</span>
+            </div>
           </div>
+        </section>
+
+        <div class="fp-ledger-tools" hidden>
+          <button data-back-tab></button>
+          <button data-edit-item></button>
+          <button data-save-snap></button>
+          <button data-export-ledger></button>
+          <button data-delete-all ${txCount === 0 ? "disabled" : ""}></button>
         </div>
-      </section>`;
+      </div>`;
     bind();
   }
 
@@ -554,15 +595,35 @@ export function renderLedger(main, ctx = {}) {
     $$("[data-back-tab]", page).forEach((b) =>
       b.addEventListener("click", () => navigate("/dashboard?tab=" + module)),
     );
-    $$("[data-focus-add]", page).forEach((b) =>
-      b.addEventListener("click", () => {
-        const el = $("#tx-desc", page);
-        if (el) {
-          el.focus();
-          el.scrollIntoView({ block: "center", behavior: "smooth" });
-        }
-      }),
-    );
+    fab.addEventListener("click", openAddTxModal);
+    $("[data-ledger-menu]", page)?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const r = e.currentTarget.getBoundingClientRect();
+      openContextMenu(r.right - 210, r.bottom + 8, [
+        {
+          label: "Edit item",
+          icon: "edit",
+          onClick: () => $("[data-edit-item]", page)?.click(),
+        },
+        {
+          label: "Save snapshot",
+          icon: "archive",
+          onClick: () => $("[data-save-snap]", page)?.click(),
+        },
+        {
+          label: "Export ledger",
+          icon: "download",
+          onClick: () => $("[data-export-ledger]", page)?.click(),
+        },
+        { separator: true },
+        {
+          label: "Delete all transactions",
+          icon: "trash",
+          danger: true,
+          onClick: () => $("[data-delete-all]", page)?.click(),
+        },
+      ]);
+    });
     $$("[data-edit-item]", page).forEach((b) =>
       b.addEventListener("click", () => {
         if (!item) item = { ...itemNorm };
@@ -582,28 +643,6 @@ export function renderLedger(main, ctx = {}) {
     $("[data-delete-all]", page)?.addEventListener("click", deleteAll);
     $("[data-export-ledger]", page)?.addEventListener("click", exportLedger);
 
-    const formEl = $("#tx-form", page);
-    if (formEl) {
-      const dateEl = $("#tx-date", formEl),
-        descEl = $("#tx-desc", formEl),
-        amountEl = $("#tx-amount", formEl);
-      dateEl.addEventListener("change", () => {
-        form.tx_date = dateEl.value;
-      });
-      descEl.addEventListener("input", () => {
-        form.description = descEl.value;
-      });
-      amountEl.addEventListener("input", () => {
-        form.amount = amountEl.value;
-      });
-      formEl.addEventListener("submit", (e) => {
-        e.preventDefault();
-        form.tx_date = dateEl.value || todayISO();
-        form.description = descEl.value;
-        form.amount = amountEl.value;
-        addTransaction();
-      });
-    }
     $$(".tx-row", page).forEach((row) => {
       const id = Number(row.dataset.tx);
       const tx = txs.find((t) => t.id === id);
